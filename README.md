@@ -6,6 +6,11 @@ Given a Steam profile URL, vanity name, or 17-digit SteamID64, Cheatsheet cross-
 
 **Live instance:** [cheatsheet.bowieslab.xyz](https://cheatsheet.bowieslab.xyz)
 
+## Screenshots
+
+![Library Compatibility Overview](docs/screenshots/overview.png)
+![Anti-Cheat Engine Breakdown](docs/screenshots/engines.png)
+
 ## Features
 
 - **Steam Library Lookup:** Accepts full Steam profile URLs, `/id/<vanity>` names, or SteamID64s (public profile required).
@@ -49,6 +54,13 @@ Given a Steam profile URL, vanity name, or 17-digit SteamID64, Cheatsheet cross-
 | `HOST` | Bind address | `0.0.0.0` |
 | `CACHE_TTL_HOURS` | AWACY dataset refresh interval in hours | `3` |
 | `AWACY_DATABASE_URL` | Upstream AWACY `games.json` URL | AreWeAntiCheatYet master |
+
+## Testing
+
+```bash
+pip install -r requirements-dev.txt
+pytest
+```
 
 ## License
 
