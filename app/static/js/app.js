@@ -5,11 +5,15 @@ let activeStatusFilter = 'ALL';
 let activeSearchQuery = '';
 let activeAntiCheatFilter = '';
 let activeProtonDBFilter = '';
+let activeDeckFilter = '';
+let activeWishlistConfidenceFilter = '';
 let activeFeatureFilter = '';
 let activeSortOrder = 'status_priority';
 let activeViewMode = 'table'; // 'table' or 'cards'
+let activeScanMode = 'library'; // 'library' or 'wishlist'
 let searchDebounceTimeout = null;
 let lastScannedQuery = '';
+let selectedHeroicFile = null;
 
 // Status priority weighting for sorting
 const STATUS_PRIORITY = {
@@ -28,6 +32,14 @@ const STATUS_SUPPORTED_PRIORITY = {
     'Broken': 4,
     'Denied': 5,
     'Unlisted': 6
+};
+
+// Steam Deck category weighting for sorting (Verified > Playable > Unsupported > Untested)
+const DECK_PRIORITY = {
+    'Verified': 1,
+    'Playable': 2,
+    'Unsupported': 3,
+    'Untested': 4
 };
 
 // ProtonDB tier priority weighting for sorting
@@ -53,6 +65,15 @@ const PDB_BORKED_PRIORITY = {
 let currentSortColumn = 'status';
 let currentSortDirection = 'asc'; // 'asc' or 'desc'
 
+const ALL_MODAL_IDS = [
+    'game-detail-modal',
+    'recent-updates-modal',
+    'privacy-help-modal',
+    'squad-modal',
+    'import-modal',
+    'social-card-modal'
+];
+
 // Body scroll lock helpers for active modals
 function disableBodyScroll() {
     document.body.classList.add('overflow-hidden');
@@ -60,11 +81,10 @@ function disableBodyScroll() {
 }
 
 function enableBodyScroll() {
-    const anyOpen = ['game-detail-modal', 'recent-updates-modal', 'privacy-help-modal']
-        .some(id => {
-            const el = document.getElementById(id);
-            return el && !el.classList.contains('hidden');
-        });
+    const anyOpen = ALL_MODAL_IDS.some(id => {
+        const el = document.getElementById(id);
+        return el && !el.classList.contains('hidden');
+    });
     if (!anyOpen) {
         document.body.classList.remove('overflow-hidden');
         document.documentElement.classList.remove('overflow-hidden');
@@ -76,6 +96,9 @@ function handleModalBackdropClick(event, modalId) {
         if (modalId === 'game-detail-modal') closeGameDetailModal();
         else if (modalId === 'recent-updates-modal') closeRecentUpdatesModal();
         else if (modalId === 'privacy-help-modal') closePrivacyHelpModal();
+        else if (modalId === 'squad-modal') closeSquadModal();
+        else if (modalId === 'import-modal') closeImportModal();
+        else if (modalId === 'social-card-modal') closeSocialCardModal();
     }
 }
 
@@ -83,6 +106,11 @@ function handleModalBackdropClick(event, modalId) {
 document.addEventListener('DOMContentLoaded', () => {
     const urlParams = new URLSearchParams(window.location.search);
     const queryParam = urlParams.get('query');
+    const modeParam = urlParams.get('mode');
+    if (modeParam === 'wishlist' || modeParam === 'library') {
+        setScanMode(modeParam);
+    }
+
     if (queryParam) {
         document.getElementById('steam-input').value = queryParam;
         window.history.replaceState({}, document.title, window.location.pathname);
@@ -105,11 +133,14 @@ document.addEventListener('DOMContentLoaded', () => {
             closeGameDetailModal();
             closeRecentUpdatesModal();
             closePrivacyHelpModal();
+            closeSquadModal();
+            closeImportModal();
+            closeSocialCardModal();
         }
     });
 
     // Ensure all modal backdrops are click-offable
-    ['game-detail-modal', 'recent-updates-modal', 'privacy-help-modal'].forEach(id => {
+    ALL_MODAL_IDS.forEach(id => {
         const el = document.getElementById(id);
         if (el) {
             el.addEventListener('click', (e) => {
@@ -149,6 +180,39 @@ function setViewMode(mode) {
     filterAndRenderGames();
 }
 
+// Scan mode switcher: 'library' vs 'wishlist'
+function setScanMode(mode) {
+    activeScanMode = mode;
+    const inputMode = document.getElementById('scan-mode-input');
+    if (inputMode) inputMode.value = mode;
+
+    const btnLib = document.getElementById('mode-btn-library');
+    const btnWish = document.getElementById('mode-btn-wishlist');
+    const btnText = document.getElementById('button-text');
+    const input = document.getElementById('steam-input');
+
+    if (mode === 'wishlist') {
+        if (btnWish) btnWish.className = 'px-3 py-1.5 rounded-md bg-[#21262d] text-[#f0f6fc] transition flex items-center gap-1.5';
+        if (btnLib) btnLib.className = 'px-3 py-1.5 rounded-md text-[#8b949e] hover:text-[#f0f6fc] transition flex items-center gap-1.5';
+        if (btnText && (!document.getElementById('scan-button')?.disabled)) btnText.textContent = 'Check Wishlist';
+        if (input && !input.value) input.placeholder = 'Paste Steam profile or ID to check wishlist compatibility...';
+    } else {
+        if (btnLib) btnLib.className = 'px-3 py-1.5 rounded-md bg-[#21262d] text-[#f0f6fc] transition flex items-center gap-1.5';
+        if (btnWish) btnWish.className = 'px-3 py-1.5 rounded-md text-[#8b949e] hover:text-[#f0f6fc] transition flex items-center gap-1.5';
+        if (btnText && (!document.getElementById('scan-button')?.disabled)) btnText.textContent = 'Check Library';
+        if (input && !input.value) input.placeholder = 'Paste Steam profile URL, custom ID, or 17-digit SteamID64...';
+    }
+
+    const wishlistBanner = document.getElementById('wishlist-readiness-banner');
+    if (wishlistBanner) {
+        if (mode === 'wishlist' && currentScanData) {
+            wishlistBanner.classList.remove('hidden');
+        } else {
+            wishlistBanner.classList.add('hidden');
+        }
+    }
+}
+
 // Primary scan handler
 async function handleScan(event) {
     if (event) event.preventDefault();
@@ -167,7 +231,7 @@ async function handleScan(event) {
     try {
         const honeypot = document.getElementById('bot-honeypot')?.value || '';
         const token = document.getElementById('anti-bot-token')?.value || '';
-        let scanUrl = `/api/scan?query=${encodeURIComponent(query)}`;
+        let scanUrl = `/api/scan?query=${encodeURIComponent(query)}&mode=${encodeURIComponent(activeScanMode)}`;
         if (token) scanUrl += `&abt=${encodeURIComponent(token)}`;
         if (honeypot) scanUrl += `&b_check=${encodeURIComponent(honeypot)}`;
 
@@ -199,7 +263,8 @@ function handleScanError(status, data) {
             'warning',
             [
                 { text: 'Try Competitive Sample', action: "loadDemo('competitive')" },
-                { text: 'Try Steam Deck Sample', action: "loadDemo('steamdeck')" }
+                { text: 'Try Steam Deck Sample', action: "loadDemo('steamdeck')" },
+                { text: 'Try Wishlist Sample', action: "loadDemo('wishlist')" }
             ]
         );
         return;
@@ -220,12 +285,18 @@ function handleScanError(status, data) {
 
 // Load sample library
 async function loadDemo(profileKey) {
+    if (profileKey === 'wishlist') {
+        setScanMode('wishlist');
+    } else {
+        setScanMode('library');
+    }
+
     setLoading(true);
     dismissAlert();
     document.getElementById('privacy-callout').classList.add('hidden');
 
     try {
-        const resp = await fetch(`/api/demo?profile=${encodeURIComponent(profileKey)}`);
+        const resp = await fetch(`/api/demo?profile=${encodeURIComponent(profileKey)}&mode=${encodeURIComponent(activeScanMode)}`);
         const data = await resp.json();
         renderScanResults(data);
         document.getElementById('steam-input').value = `demo:${profileKey}`;
@@ -246,6 +317,10 @@ function retryLastScan() {
 // Render complete scan result dashboard
 function renderScanResults(data) {
     currentScanData = data;
+
+    if (data.scan_mode) {
+        setScanMode(data.scan_mode);
+    }
 
     // Check for private profile
     if (data.is_private) {
@@ -301,6 +376,37 @@ function renderScanResults(data) {
     document.getElementById('pill-denied-count').textContent = counts['Denied'] || 0;
     document.getElementById('pill-unlisted-count').textContent = counts['Unlisted'] || 0;
 
+    // Steam Deck Category Counts
+    const deckCounts = data.deck_counts || {};
+    const elDeckVer = document.getElementById('stat-deck-verified');
+    const elDeckPlay = document.getElementById('stat-deck-playable');
+    const elDeckUnsupp = document.getElementById('stat-deck-unsupported');
+    const elDeckUntest = document.getElementById('stat-deck-untested');
+    const elPillDeck = document.getElementById('pill-deck-count');
+    if (elDeckVer) elDeckVer.textContent = deckCounts['Verified'] || 0;
+    if (elDeckPlay) elDeckPlay.textContent = deckCounts['Playable'] || 0;
+    if (elDeckUnsupp) elDeckUnsupp.textContent = deckCounts['Unsupported'] || 0;
+    if (elDeckUntest) elDeckUntest.textContent = deckCounts['Untested'] || 0;
+    if (elPillDeck) elPillDeck.textContent = deckCounts['Verified'] || 0;
+
+    // Wishlist Readiness Counts & Banner
+    const wishCounts = data.wishlist_counts || {};
+    const elWishConf = document.getElementById('stat-wishlist-confident');
+    const elWishSingle = document.getElementById('stat-wishlist-singleplayer');
+    const elWishNoBuy = document.getElementById('stat-wishlist-donotbuy');
+    if (elWishConf) elWishConf.textContent = wishCounts['Buy with Confidence'] || 0;
+    if (elWishSingle) elWishSingle.textContent = wishCounts['Single-Player Only'] || 0;
+    if (elWishNoBuy) elWishNoBuy.textContent = wishCounts['Do Not Buy for Linux'] || 0;
+
+    const wishlistBanner = document.getElementById('wishlist-readiness-banner');
+    if (wishlistBanner) {
+        if (data.scan_mode === 'wishlist') {
+            wishlistBanner.classList.remove('hidden');
+        } else {
+            wishlistBanner.classList.add('hidden');
+        }
+    }
+
     // ProtonDB tier counts
     const pdbCounts = data.protondb_counts || {};
     const getPdbCount = (tier) => pdbCounts[tier] || 0;
@@ -351,6 +457,28 @@ function populateAntiCheatDropdown(games) {
     }
 }
 
+// Steam Deck category badge helper
+function getDeckBadge(deck_cat, deck_cat_name) {
+    const cat = deck_cat !== undefined && deck_cat !== null ? Number(deck_cat) : 0;
+    const name = deck_cat_name || (cat === 3 ? 'Verified' : cat === 2 ? 'Playable' : cat === 1 ? 'Unsupported' : 'Untested');
+    const clsMap = {
+        3: 'deck-badge-verified',
+        2: 'deck-badge-playable',
+        1: 'deck-badge-unsupported',
+        0: 'deck-badge-untested'
+    };
+    const cls = clsMap[cat] || 'deck-badge-untested';
+    return `<span class="px-2 py-0.5 rounded text-[11px] font-semibold font-mono inline-block capitalize ${cls}" title="Steam Deck: ${name}">${name}</span>`;
+}
+
+// Buying confidence badge CSS helper
+function getConfidenceBadgeClass(confidence) {
+    if (confidence === 'Buy with Confidence') return 'confidence-badge-confident';
+    if (confidence === 'Single-Player Only') return 'confidence-badge-singleplayer';
+    if (confidence === 'Do Not Buy for Linux') return 'confidence-badge-donotbuy';
+    return 'bg-[#21262d] text-[#8b949e] border border-[#30363d]';
+}
+
 // Filter and render game items
 function filterAndRenderGames() {
     if (!currentScanData || !currentScanData.games) return;
@@ -370,6 +498,16 @@ function filterAndRenderGames() {
     // ProtonDB tier filter
     if (activeProtonDBFilter) {
         list = list.filter(g => (g.protondb_tier || 'pending').toLowerCase() === activeProtonDBFilter.toLowerCase());
+    }
+
+    // Steam Deck filter
+    if (activeDeckFilter) {
+        list = list.filter(g => (g.deck_category_name || '').toLowerCase() === activeDeckFilter.toLowerCase());
+    }
+
+    // Wishlist buying confidence filter
+    if (activeWishlistConfidenceFilter) {
+        list = list.filter(g => (g.buying_confidence || '').toLowerCase() === activeWishlistConfidenceFilter.toLowerCase());
     }
 
     // Special features filter
@@ -407,6 +545,14 @@ function filterAndRenderGames() {
             const pB = PDB_TIER_PRIORITY[(b.protondb_tier || 'pending').toLowerCase()] || 99;
             if (pA !== pB) {
                 return currentSortDirection === 'asc' ? pA - pB : pB - pA;
+            }
+            return b.playtime_forever - a.playtime_forever;
+        }
+        if (currentSortColumn === 'deck') {
+            const catA = a.deck_category !== undefined && a.deck_category !== null ? Number(a.deck_category) : 0;
+            const catB = b.deck_category !== undefined && b.deck_category !== null ? Number(b.deck_category) : 0;
+            if (catA !== catB) {
+                return currentSortDirection === 'asc' ? catB - catA : catA - catB;
             }
             return b.playtime_forever - a.playtime_forever;
         }
@@ -477,6 +623,8 @@ function createTableRowHTML(game) {
     const pdbBadgeClass = `protondb-badge-${pdbTier}`;
     const pdbConfidence = game.protondb_confidence ? ` (${game.protondb_confidence} confidence)` : '';
 
+    const deckBadge = getDeckBadge(game.deck_category, game.deck_category_name);
+
     const anticheatsText = (game.anticheats && game.anticheats.length > 0)
         ? game.anticheats.map(ac => `<span class="px-1.5 py-0.5 rounded bg-[#21262d] text-[#c9d1d9] text-[11px] border border-[#30363d]">${escapeHTML(ac)}</span>`).join(' ')
         : `<span class="text-[#6e7681] text-[11px]">Clean / Unlisted</span>`;
@@ -499,6 +647,11 @@ function createTableRowHTML(game) {
         ? `<div class="flex items-center gap-1.5">${notesBadges.join('')}</div>`
         : `<span class="text-[#6e7681] text-[11px]">—</span>`;
 
+    let confidenceTag = '';
+    if (activeScanMode === 'wishlist' && game.buying_confidence) {
+        confidenceTag = `<span class="inline-block mt-0.5 px-1.5 py-0.2 rounded text-[10px] font-mono font-semibold ${getConfidenceBadgeClass(game.buying_confidence)}">${escapeHTML(game.buying_confidence)}</span>`;
+    }
+
     return `
     <tr class="game-row hover:bg-[#21262d]/70 transition">
         <td class="py-2.5 px-3 whitespace-nowrap">
@@ -511,6 +664,9 @@ function createTableRowHTML(game) {
                 ${pdbTier}
             </a>
         </td>
+        <td class="py-2.5 px-3 whitespace-nowrap">
+            ${deckBadge}
+        </td>
         <td class="py-2.5 px-3">
             <div class="flex items-center gap-2.5">
                 <img src="${game.header_url}" alt="" onclick="openGameDetailModal(${game.appid})" class="w-12 h-6 object-cover rounded bg-[#0d1117] flex-shrink-0 cursor-pointer hover:opacity-80 transition" onerror="this.style.display='none'">
@@ -518,7 +674,10 @@ function createTableRowHTML(game) {
                     <a href="javascript:void(0)" onclick="openGameDetailModal(${game.appid})" class="font-medium text-[#f0f6fc] hover:text-[#58a6ff] transition cursor-pointer">
                         ${escapeHTML(game.name)}
                     </a>
-                    <span class="text-[10px] text-[#6e7681] font-mono block">AppID: ${game.appid}</span>
+                    <div class="flex items-center gap-2">
+                        <span class="text-[10px] text-[#6e7681] font-mono">AppID: ${game.appid}</span>
+                        ${confidenceTag}
+                    </div>
                 </div>
             </div>
         </td>
@@ -560,6 +719,8 @@ function createGameCardHTML(game) {
     const pdbConfidence = game.protondb_confidence ? ` (${game.protondb_confidence})` : '';
     const pdbBadge = `<a href="https://www.protondb.com/app/${game.appid}" target="_blank" rel="noopener noreferrer" class="px-1.5 py-0.5 rounded text-[11px] font-mono capitalize ${pdbBadgeClass}" title="ProtonDB Tier: ${pdbTier.toUpperCase()}${pdbConfidence}">Proton: ${pdbTier}</a>`;
 
+    const deckBadge = getDeckBadge(game.deck_category, game.deck_category_name);
+
     const anticheatBadges = (game.anticheats && game.anticheats.length > 0)
         ? game.anticheats.map(ac => `<span class="px-1.5 py-0.5 rounded text-[11px] bg-[#21262d] text-[#c9d1d9] border border-[#30363d]">${escapeHTML(ac)}</span>`).join('')
         : `<span class="px-1.5 py-0.5 rounded text-[11px] bg-[#0d1117] text-[#6e7681] border border-[#21262d]">None tracked</span>`;
@@ -576,6 +737,11 @@ function createGameCardHTML(game) {
     const updatesBadge = updatesCount > 0
         ? `<button onclick="openGameDetailModal(${game.appid})" class="px-1.5 py-0.5 rounded text-[11px] bg-[#a371f7]/15 text-[#bc8cff] border border-[#a371f7]/30 font-mono hover:bg-[#a371f7]/30 transition">${updatesCount} update${updatesCount > 1 ? 's' : ''}</button>`
         : '';
+
+    let confidenceBadge = '';
+    if (activeScanMode === 'wishlist' && game.buying_confidence) {
+        confidenceBadge = `<span class="px-1.5 py-0.5 rounded text-[11px] font-mono font-semibold ${getConfidenceBadgeClass(game.buying_confidence)}">${escapeHTML(game.buying_confidence)}</span>`;
+    }
 
     // Notes preview (first note)
     let notesHTML = '';
@@ -601,7 +767,7 @@ function createGameCardHTML(game) {
                 loading="lazy"
                 onerror="this.style.display='none'"
             >
-            <div class="absolute top-2 right-2">
+            <div class="absolute top-2 right-2 flex items-center gap-1">
                 <span class="px-2 py-0.5 rounded text-xs font-semibold font-mono shadow ${statusClasses}">
                     ${game.status}
                 </span>
@@ -618,8 +784,10 @@ function createGameCardHTML(game) {
                 </h4>
                 <div class="flex flex-wrap items-center gap-1 mt-1.5">
                     ${pdbBadge}
+                    ${deckBadge}
                     ${anticheatBadges}
                     ${nativeBadge}
+                    ${confidenceBadge}
                     ${notesBadge}
                     ${updatesBadge}
                 </div>
@@ -657,7 +825,9 @@ function selectStatusFilter(status) {
     activeStatusFilter = status;
 
     document.querySelectorAll('.status-pill').forEach(pill => {
-        pill.classList.remove('active-pill');
+        if (pill.id !== 'pill-deck-verified') {
+            pill.classList.remove('active-pill');
+        }
     });
 
     const targetPillId = status === 'ALL' ? 'pill-all' : `pill-${status.toLowerCase()}`;
@@ -688,6 +858,40 @@ function onProtonDBFilterChange(event) {
     filterAndRenderGames();
 }
 
+function selectDeckFilter(category) {
+    activeDeckFilter = activeDeckFilter === category ? '' : category;
+    const select = document.getElementById('deck-filter');
+    if (select) select.value = activeDeckFilter;
+
+    const pill = document.getElementById('pill-deck-verified');
+    if (pill) {
+        if (activeDeckFilter === 'Verified') {
+            pill.classList.add('active-pill');
+        } else {
+            pill.classList.remove('active-pill');
+        }
+    }
+    filterAndRenderGames();
+}
+
+function onDeckFilterChange(event) {
+    activeDeckFilter = event.target.value;
+    const pill = document.getElementById('pill-deck-verified');
+    if (pill) {
+        if (activeDeckFilter === 'Verified') {
+            pill.classList.add('active-pill');
+        } else {
+            pill.classList.remove('active-pill');
+        }
+    }
+    filterAndRenderGames();
+}
+
+function selectWishlistConfidenceFilter(conf) {
+    activeWishlistConfidenceFilter = activeWishlistConfidenceFilter === conf ? '' : conf;
+    filterAndRenderGames();
+}
+
 function onFeatureFilterChange(event) {
     activeFeatureFilter = event.target.value;
     filterAndRenderGames();
@@ -706,7 +910,7 @@ function handleColumnSort(column) {
 }
 
 function updateSortIndicators() {
-    const columns = ['status', 'protondb', 'name', 'anticheats', 'native', 'notes', 'playtime'];
+    const columns = ['status', 'protondb', 'deck', 'name', 'anticheats', 'native', 'notes', 'playtime'];
     columns.forEach(col => {
         const el = document.getElementById(`col-sort-${col}`);
         if (!el) return;
@@ -727,6 +931,8 @@ function syncSortDropdown() {
         sel.value = currentSortDirection === 'asc' ? 'status_priority' : 'status_supported';
     } else if (currentSortColumn === 'protondb') {
         sel.value = currentSortDirection === 'asc' ? 'protondb_tier' : 'protondb_borked';
+    } else if (currentSortColumn === 'deck') {
+        sel.value = 'deck_verified';
     } else if (currentSortColumn === 'playtime' && currentSortDirection === 'desc') {
         sel.value = 'playtime_desc';
     } else if (currentSortColumn === 'name' && currentSortDirection === 'asc') {
@@ -744,6 +950,9 @@ function onSortChange(event) {
         currentSortDirection = 'desc';
     } else if (activeSortOrder === 'protondb_tier') {
         currentSortColumn = 'protondb';
+        currentSortDirection = 'asc';
+    } else if (activeSortOrder === 'deck_verified') {
+        currentSortColumn = 'deck';
         currentSortDirection = 'asc';
     } else if (activeSortOrder === 'protondb_borked') {
         currentSortColumn = 'protondb';
@@ -764,6 +973,8 @@ function resetFilters() {
     activeSearchQuery = '';
     activeAntiCheatFilter = '';
     activeProtonDBFilter = '';
+    activeDeckFilter = '';
+    activeWishlistConfidenceFilter = '';
     activeFeatureFilter = '';
     activeSortOrder = 'status_priority';
     currentSortColumn = 'status';
@@ -773,9 +984,14 @@ function resetFilters() {
     document.getElementById('anticheat-filter').value = '';
     const pdbFilter = document.getElementById('protondb-filter');
     if (pdbFilter) pdbFilter.value = '';
+    const dFilter = document.getElementById('deck-filter');
+    if (dFilter) dFilter.value = '';
     const featFilter = document.getElementById('feature-filter');
     if (featFilter) featFilter.value = '';
     document.getElementById('sort-select').value = 'status_priority';
+
+    const pillDeck = document.getElementById('pill-deck-verified');
+    if (pillDeck) pillDeck.classList.remove('active-pill');
 
     updateSortIndicators();
     selectStatusFilter('ALL');
@@ -791,12 +1007,13 @@ function exportData(format) {
         const jsonStr = JSON.stringify(currentScanData, null, 2);
         downloadFile(jsonStr, `steam_anticheat_${steamid}.json`, 'application/json');
     } else if (format === 'csv') {
-        const headers = ['AppID', 'Name', 'AntiCheatStatus', 'ProtonDBTier', 'AntiCheats', 'Native', 'PlaytimeHours'];
+        const headers = ['AppID', 'Name', 'AntiCheatStatus', 'ProtonDBTier', 'SteamDeck', 'AntiCheats', 'Native', 'PlaytimeHours'];
         const rows = currentScanData.games.map(g => [
             g.appid,
             `"${g.name.replace(/"/g, '""')}"`,
             g.status,
             g.protondb_tier || 'pending',
+            g.deck_category_name || 'Untested',
             `"${(g.anticheats || []).join('; ')}"`,
             g.native ? 'Yes' : 'No',
             g.playtime_hours
@@ -825,13 +1042,13 @@ function setLoading(isLoading) {
     const text = document.getElementById('button-text');
 
     if (isLoading) {
-        btn.disabled = true;
-        spinner.classList.remove('hidden');
-        text.textContent = 'Checking...';
+        if (btn) btn.disabled = true;
+        if (spinner) spinner.classList.remove('hidden');
+        if (text) text.textContent = 'Checking...';
     } else {
-        btn.disabled = false;
-        spinner.classList.add('hidden');
-        text.textContent = 'Check Library';
+        if (btn) btn.disabled = false;
+        if (spinner) spinner.classList.add('hidden');
+        if (text) text.textContent = activeScanMode === 'wishlist' ? 'Check Wishlist' : 'Check Library';
     }
 }
 
@@ -940,6 +1157,11 @@ async function openGameDetailModal(appid) {
         return;
     }
 
+    if (numericAppid <= 0) {
+        enableBodyScroll();
+        return;
+    }
+
     try {
         const res = await fetch(`/api/game/${numericAppid}`);
         if (!res.ok) {
@@ -962,7 +1184,8 @@ function renderGameDetailModal(game) {
     // Header banner
     const headerImg = document.getElementById('modal-game-header');
     if (headerImg) {
-        headerImg.src = game.header_url || `https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${game.appid}/header.jpg`;
+        const fallbackArtwork = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='460' height='215' viewBox='0 0 460 215'><rect width='460' height='215' fill='%23161b22'/><rect x='1' y='1' width='458' height='213' fill='none' stroke='%2330363d'/><text x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='%238b949e' font-family='sans-serif' font-size='15' font-weight='600'>Non-Steam Title</text></svg>";
+        headerImg.src = game.header_url || (game.appid > 0 ? `https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${game.appid}/header.jpg` : fallbackArtwork);
         headerImg.alt = escapeHTML(game.name || 'Game Banner');
     }
 
@@ -982,13 +1205,23 @@ function renderGameDetailModal(game) {
         pdbBadge.textContent = `ProtonDB: ${pdbTier}`;
     }
 
+    // Steam Deck badge
+    const deckCat = game.deck_category !== undefined && game.deck_category !== null ? Number(game.deck_category) : 0;
+    const deckName = game.deck_category_name || (deckCat === 3 ? 'Verified' : deckCat === 2 ? 'Playable' : deckCat === 1 ? 'Unsupported' : 'Untested');
+    const modalDeckBadge = document.getElementById('modal-deck-badge');
+    if (modalDeckBadge) {
+        const clsMap = { 3: 'deck-badge-verified', 2: 'deck-badge-playable', 1: 'deck-badge-unsupported', 0: 'deck-badge-untested' };
+        modalDeckBadge.className = `px-2 py-0.5 rounded text-xs font-semibold font-mono shadow ${clsMap[deckCat] || 'deck-badge-untested'}`;
+        modalDeckBadge.textContent = `Deck: ${deckName}`;
+    }
+
     // Title & AppID
     const titleEl = document.getElementById('modal-game-title');
-    if (titleEl) titleEl.textContent = game.name || `AppID ${game.appid}`;
+    if (titleEl) titleEl.textContent = game.name || (game.appid > 0 ? `AppID ${game.appid}` : 'Imported Game');
 
     const appidEl = document.getElementById('modal-appid-text');
     if (appidEl) {
-        let text = `Steam AppID: ${game.appid}`;
+        let text = game.appid > 0 ? `Steam AppID: ${game.appid}` : 'Imported Non-Steam Title';
         if (game.playtime_hours !== undefined && game.playtime_hours > 0) {
             text += ` • ${game.playtime_hours} hrs played`;
         }
@@ -1026,12 +1259,67 @@ function renderGameDetailModal(game) {
         }
     }
 
+    // Steam Deck Status
+    const deckStatusEl = document.getElementById('modal-deck-status');
+    if (deckStatusEl) {
+        deckStatusEl.textContent = deckName;
+        deckStatusEl.className = `font-semibold text-xs ${deckCat === 3 ? 'text-[#2ea043]' : deckCat === 2 ? 'text-[#d29922]' : deckCat === 1 ? 'text-[#f85149]' : 'text-[#8b949e]'}`;
+    }
+
     // AWACY Updated Date
     const dateEl = document.getElementById('modal-date-changed');
     if (dateEl) {
         const dateChanged = game.date_changed || game.dateChanged || '—';
         dateEl.textContent = dateChanged;
     }
+
+    // Steam Deck Verification Tests (Category A)
+    const deckStatusText = document.getElementById('modal-deck-status-text');
+    if (deckStatusText) deckStatusText.textContent = `Category ${deckCat} • ${deckName}`;
+    const testsContainer = document.getElementById('modal-deck-tests-container');
+    if (testsContainer) {
+        const tests = game.deck_test_results || [];
+        if (tests.length > 0) {
+            testsContainer.innerHTML = tests.map(t => {
+                const isPass = t.display === 1;
+                const isWarning = t.display === 2;
+                const isFail = t.display === 3;
+                const icon = isPass ? '✓' : isWarning ? '⚠' : isFail ? '✕' : 'ℹ';
+                const color = isPass ? 'text-[#2ea043]' : isWarning ? 'text-[#d29922]' : isFail ? 'text-[#f85149]' : 'text-[#8b949e]';
+                const token = t.loc_token ? t.loc_token.replace(/^#SteamDeckVerified_TestResult_/, '').replace(/_/g, ' ') : 'Compatibility test';
+                return `
+                <div class="flex items-center gap-2 p-2 bg-[#0d1117] rounded border border-[#21262d] text-xs">
+                    <span class="${color} font-mono font-bold w-4 text-center">${icon}</span>
+                    <span class="text-[#c9d1d9] capitalize">${escapeHTML(token)}</span>
+                </div>
+                `;
+            }).join('');
+        } else {
+            testsContainer.innerHTML = `<div class="p-2.5 bg-[#0d1117] rounded border border-[#21262d] text-[#8b949e] italic text-xs">No granular Valve test checklist results available for this title.</div>`;
+        }
+    }
+
+    // Initialize Launch Options & Tweak Generator (Category B)
+    const acs = game.anticheats || [];
+    const hasEAC = acs.some(ac => ac.toLowerCase().includes('easy') || ac.toLowerCase().includes('eac')) || [976730, 1245620].includes(Number(game.appid));
+    const btnNoeac = document.getElementById('btn-tweak-noeac');
+    if (btnNoeac) {
+        if (hasEAC) {
+            btnNoeac.classList.remove('opacity-40');
+            btnNoeac.title = 'Recommended for this game: EAC bypass flag (-noeac)';
+        } else {
+            btnNoeac.classList.add('opacity-70');
+            btnNoeac.title = 'EAC bypass flag';
+        }
+    }
+
+    // Reset tweak checkboxes
+    ['tweak-gamemode', 'tweak-mangohud', 'tweak-gamescope', 'tweak-protonlog', 'tweak-nvapi', 'tweak-dxr', 'tweak-noeac']
+        .forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.checked = false;
+        });
+    updateGeneratedLaunchOptions();
 
     // Notes & Workarounds
     const notesCountEl = document.getElementById('modal-notes-count');
@@ -1108,9 +1396,11 @@ function renderGameDetailModal(game) {
         if (slug) {
             links.push(`<a href="https://areweanticheatyet.com/game/${encodeURIComponent(slug)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 bg-[#21262d] hover:bg-[#30363d] text-[#c9d1d9] rounded border border-[#30363d] transition font-medium flex items-center gap-1"><span>AWACY Profile</span> ↗</a>`);
         }
-        links.push(`<a href="https://www.protondb.com/app/${game.appid}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 bg-[#21262d] hover:bg-[#30363d] text-[#ffd700] rounded border border-[#30363d] transition font-medium flex items-center gap-1"><span>ProtonDB</span> ↗</a>`);
-        links.push(`<a href="https://store.steampowered.com/app/${game.appid}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 bg-[#21262d] hover:bg-[#30363d] text-[#c9d1d9] rounded border border-[#30363d] transition font-medium flex items-center gap-1"><span>Steam Store</span> ↗</a>`);
-        links.push(`<a href="https://steamdb.info/app/${game.appid}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 bg-[#21262d] hover:bg-[#30363d] text-[#8b949e] hover:text-[#c9d1d9] rounded border border-[#30363d] transition font-medium flex items-center gap-1"><span>SteamDB</span> ↗</a>`);
+        if (game.appid > 0) {
+            links.push(`<a href="https://www.protondb.com/app/${game.appid}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 bg-[#21262d] hover:bg-[#30363d] text-[#ffd700] rounded border border-[#30363d] transition font-medium flex items-center gap-1"><span>ProtonDB</span> ↗</a>`);
+            links.push(`<a href="https://store.steampowered.com/app/${game.appid}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 bg-[#21262d] hover:bg-[#30363d] text-[#c9d1d9] rounded border border-[#30363d] transition font-medium flex items-center gap-1"><span>Steam Store</span> ↗</a>`);
+            links.push(`<a href="https://steamdb.info/app/${game.appid}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 bg-[#21262d] hover:bg-[#30363d] text-[#8b949e] hover:text-[#c9d1d9] rounded border border-[#30363d] transition font-medium flex items-center gap-1"><span>SteamDB</span> ↗</a>`);
+        }
 
         const refUrl = game.reference;
         if (refUrl && isSafeUrl(refUrl)) {
@@ -1131,6 +1421,632 @@ function closeGameDetailModal() {
     const modal = document.getElementById('game-detail-modal');
     if (modal) modal.classList.add('hidden');
     enableBodyScroll();
+}
+
+// Linux Launch Options & Tweak Generator (Category B)
+function updateGeneratedLaunchOptions() {
+    const parts = [];
+
+    // Environment variables
+    if (document.getElementById('tweak-protonlog')?.checked) {
+        parts.push('PROTON_LOG=1');
+    }
+    if (document.getElementById('tweak-nvapi')?.checked) {
+        parts.push('PROTON_ENABLE_NVAPI=1 DXVK_ENABLE_NVAPI=1');
+    }
+    if (document.getElementById('tweak-dxr')?.checked) {
+        parts.push('VKD3D_CONFIG=dxr11,dxr');
+    }
+
+    // Gamescope compositing wrapper
+    if (document.getElementById('tweak-gamescope')?.checked) {
+        parts.push('gamescope -W 1280 -H 800 -r 40 -F fsr -U --');
+    }
+
+    // Performance and overlay wrappers
+    if (document.getElementById('tweak-mangohud')?.checked) {
+        parts.push('mangohud');
+    }
+    if (document.getElementById('tweak-gamemode')?.checked) {
+        parts.push('gamemoderun');
+    }
+
+    // Core command placeholder
+    parts.push('%command%');
+
+    // Executable command-line arguments
+    if (document.getElementById('tweak-noeac')?.checked) {
+        parts.push('-noeac');
+    }
+
+    const result = parts.join(' ');
+    const input = document.getElementById('generated-launch-options');
+    if (input) input.value = result;
+}
+
+function applyTweakPreset(presetKey) {
+    const setCheck = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.checked = val;
+    };
+
+    ['tweak-gamemode', 'tweak-mangohud', 'tweak-gamescope', 'tweak-protonlog', 'tweak-nvapi', 'tweak-dxr', 'tweak-noeac']
+        .forEach(id => setCheck(id, false));
+
+    if (presetKey === 'deck') {
+        setCheck('tweak-gamescope', true);
+        setCheck('tweak-mangohud', true);
+        setCheck('tweak-gamemode', true);
+    } else if (presetKey === 'desktop') {
+        setCheck('tweak-gamemode', true);
+        setCheck('tweak-mangohud', true);
+    } else if (presetKey === 'nvidia') {
+        setCheck('tweak-gamemode', true);
+        setCheck('tweak-nvapi', true);
+        setCheck('tweak-dxr', true);
+    } else if (presetKey === 'crash') {
+        setCheck('tweak-protonlog', true);
+    } else if (presetKey === 'noeac') {
+        setCheck('tweak-noeac', true);
+    }
+
+    updateGeneratedLaunchOptions();
+    showToast(`Applied "${presetKey}" launch options preset`, 'info');
+}
+
+async function copyLaunchOptions() {
+    const input = document.getElementById('generated-launch-options');
+    if (!input) return;
+    try {
+        await navigator.clipboard.writeText(input.value);
+        showToast('Launch options copied to clipboard!', 'success');
+    } catch {
+        input.select();
+        document.execCommand('copy');
+        showToast('Launch options copied!', 'success');
+    }
+}
+
+// Multiplayer Squad Check (Category D)
+function openSquadModal() {
+    disableBodyScroll();
+    const modal = document.getElementById('squad-modal');
+    if (!modal) return;
+    modal.classList.remove('hidden');
+
+    if (currentScanData && currentScanData.steamid && !document.getElementById('squad-input-1').value) {
+        document.getElementById('squad-input-1').value = currentScanData.steamid;
+    }
+}
+
+function closeSquadModal() {
+    const modal = document.getElementById('squad-modal');
+    if (modal) modal.classList.add('hidden');
+    enableBodyScroll();
+}
+
+function loadSampleSquad() {
+    document.getElementById('squad-input-1').value = 'demo:competitive';
+    document.getElementById('squad-input-2').value = 'demo:steamdeck';
+    document.getElementById('squad-input-3').value = 'demo:wishlist';
+    document.getElementById('squad-input-4').value = '';
+    runSquadScan();
+}
+
+async function runSquadScan() {
+    const inputs = [
+        document.getElementById('squad-input-1')?.value.trim(),
+        document.getElementById('squad-input-2')?.value.trim(),
+        document.getElementById('squad-input-3')?.value.trim(),
+        document.getElementById('squad-input-4')?.value.trim()
+    ].filter(Boolean);
+
+    if (inputs.length < 2) {
+        showToast('Please provide at least 2 squad members to compare.', 'warning');
+        return;
+    }
+
+    const btn = document.getElementById('squad-scan-btn');
+    const btnText = document.getElementById('squad-btn-text');
+    if (btn) btn.disabled = true;
+    if (btnText) btnText.textContent = 'Comparing Libraries...';
+
+    try {
+        const res = await fetch(`/api/squad/scan?queries=${encodeURIComponent(inputs.join(','))}`);
+        if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            showToast(err.detail?.message || err.detail || 'Squad scan failed.', 'error');
+            return;
+        }
+
+        const data = await res.json();
+        renderSquadResults(data);
+    } catch {
+        showToast('Failed to connect to squad scan server.', 'error');
+    } finally {
+        if (btn) btn.disabled = false;
+        if (btnText) btnText.textContent = 'Run Squad Check';
+    }
+}
+
+function renderSquadResults(data) {
+    const resultsContainer = document.getElementById('squad-results');
+    if (!resultsContainer) return;
+
+    // Players strip
+    const strip = document.getElementById('squad-players-strip');
+    if (strip) {
+        strip.innerHTML = data.players.map(p => `
+            <div class="flex items-center gap-2 px-2.5 py-1.5 bg-[#0d1117] rounded-lg border border-[#21262d]">
+                <img src="${escapeHTML(p.avatar)}" class="w-6 h-6 rounded object-cover" onerror="this.style.display='none'">
+                <div>
+                    <span class="font-bold text-[#f0f6fc] text-xs block">${escapeHTML(p.personaname)}</span>
+                    <span class="text-[10px] text-[#8b949e] font-mono">${p.total_games} games</span>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    // Ready list
+    const readyCount = document.getElementById('squad-ready-count');
+    const readyList = document.getElementById('squad-ready-list');
+    if (readyCount) readyCount.textContent = data.squad_ready.length;
+    if (readyList) {
+        if (data.squad_ready.length > 0) {
+            readyList.innerHTML = data.squad_ready.map(g => `
+                <div class="flex items-center justify-between p-2 bg-[#0d1117] rounded border border-[#2ea043]/30">
+                    <div class="flex items-center gap-2">
+                        <img src="${g.header_url}" class="w-10 h-5 object-cover rounded" onerror="this.style.display='none'">
+                        <span class="font-medium text-[#f0f6fc] text-xs">${escapeHTML(g.name)}</span>
+                    </div>
+                    <span class="px-2 py-0.5 rounded text-[10px] font-mono font-semibold status-badge-${g.status}">${g.status}</span>
+                </div>
+            `).join('');
+        } else {
+            readyList.innerHTML = `<div class="p-2.5 bg-[#0d1117] rounded border border-[#21262d] text-[#8b949e] italic">No mutual playable games found across all squad members.</div>`;
+        }
+    }
+
+    // Blocked list
+    const blockedCount = document.getElementById('squad-blocked-count');
+    const blockedList = document.getElementById('squad-blocked-list');
+    if (blockedCount) blockedCount.textContent = data.squad_blocked.length;
+    if (blockedList) {
+        if (data.squad_blocked.length > 0) {
+            blockedList.innerHTML = data.squad_blocked.map(g => `
+                <div class="flex items-center justify-between p-2 bg-[#0d1117] rounded border border-[#f85149]/30">
+                    <div class="flex items-center gap-2">
+                        <img src="${g.header_url}" class="w-10 h-5 object-cover rounded" onerror="this.style.display='none'">
+                        <span class="font-medium text-[#f0f6fc] text-xs">${escapeHTML(g.name)}</span>
+                    </div>
+                    <span class="px-2 py-0.5 rounded text-[10px] font-mono font-semibold status-badge-${g.status}">${g.status} (${(g.anticheats || []).join(', ') || 'Anti-Cheat'})</span>
+                </div>
+            `).join('');
+        } else {
+            blockedList.innerHTML = `<div class="p-2.5 bg-[#0d1117] rounded border border-[#21262d] text-[#8b949e] italic">No mutual games are blocked by kernel anti-cheat.</div>`;
+        }
+    }
+
+    // Partial list
+    const partialList = document.getElementById('squad-partial-list');
+    if (partialList) {
+        if (data.partial_matches.length > 0) {
+            partialList.innerHTML = data.partial_matches.map(m => `
+                <div class="p-2 bg-[#0d1117] rounded border border-[#21262d] space-y-1">
+                    <div class="flex items-center justify-between">
+                        <span class="font-semibold text-[#f0f6fc] text-xs">${escapeHTML(m.game.name)}</span>
+                        <span class="px-2 py-0.5 rounded text-[10px] font-mono status-badge-${m.game.status}">${m.game.status}</span>
+                    </div>
+                    <div class="flex items-center gap-1.5 flex-wrap text-[11px] text-[#8b949e]">
+                        <span>Owned by:</span>
+                        ${m.owners.map(o => `<span class="px-1.5 py-0.2 rounded bg-[#21262d] text-[#2ea043] font-mono text-[10px]">${escapeHTML(o)}</span>`).join('')}
+                        <span class="ml-2">Needs to buy:</span>
+                        ${m.missing_for.map(mf => `<span class="px-1.5 py-0.2 rounded bg-[#21262d] text-[#f85149] font-mono text-[10px]">${escapeHTML(mf)}</span>`).join('')}
+                    </div>
+                </div>
+            `).join('');
+        } else {
+            partialList.innerHTML = `<div class="p-2.5 bg-[#0d1117] rounded border border-[#21262d] text-[#8b949e] italic">No partial co-op matches to suggest.</div>`;
+        }
+    }
+
+    resultsContainer.classList.remove('hidden');
+}
+
+// Multi-Store / Plaintext & Heroic Import (Category E)
+function openImportModal() {
+    disableBodyScroll();
+    const modal = document.getElementById('import-modal');
+    if (modal) modal.classList.remove('hidden');
+}
+
+function closeImportModal() {
+    const modal = document.getElementById('import-modal');
+    if (modal) modal.classList.add('hidden');
+    enableBodyScroll();
+}
+
+function switchImportTab(tab) {
+    const btnText = document.getElementById('tab-btn-text');
+    const btnHeroic = document.getElementById('tab-btn-heroic');
+    const contentText = document.getElementById('tab-content-text');
+    const contentHeroic = document.getElementById('tab-content-heroic');
+
+    if (tab === 'text') {
+        if (btnText) btnText.className = 'pb-2 font-bold text-[#58a6ff] border-b-2 border-[#58a6ff] transition';
+        if (btnHeroic) btnHeroic.className = 'pb-2 text-[#8b949e] hover:text-[#f0f6fc] transition';
+        if (contentText) contentText.classList.remove('hidden');
+        if (contentHeroic) contentHeroic.classList.add('hidden');
+    } else {
+        if (btnHeroic) btnHeroic.className = 'pb-2 font-bold text-[#bc8cff] border-b-2 border-[#bc8cff] transition';
+        if (btnText) btnText.className = 'pb-2 text-[#8b949e] hover:text-[#f0f6fc] transition';
+        if (contentHeroic) contentHeroic.classList.remove('hidden');
+        if (contentText) contentText.classList.add('hidden');
+    }
+}
+
+function loadSampleImportText() {
+    const ta = document.getElementById('import-text-input');
+    if (ta) {
+        ta.value = "Counter-Strike 2\nApex Legends\nDestiny 2\nElden Ring\nHalo: The Master Chief Collection\nCyberpunk 2077\nValorant\nFortnite\nRainbow Six Siege";
+    }
+}
+
+async function submitTextImport() {
+    const raw = document.getElementById('import-text-input')?.value || '';
+    const titles = raw.split(/[\n,]+/).map(t => t.trim()).filter(Boolean);
+    if (titles.length === 0) {
+        showToast('Please enter at least one title to import.', 'warning');
+        return;
+    }
+
+    try {
+        const res = await fetch('/api/import/text', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ titles })
+        });
+        if (!res.ok) {
+            showToast('Failed to import text library.', 'error');
+            return;
+        }
+        const data = await res.json();
+        closeImportModal();
+        renderScanResults(data);
+        showToast(`Imported ${data.total_games} games`, 'success');
+    } catch {
+        showToast('Connection error during import.', 'error');
+    }
+}
+
+function handleHeroicFileSelect(event) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    selectedHeroicFile = file;
+
+    const nameEl = document.getElementById('heroic-file-name');
+    const submitBtn = document.getElementById('heroic-submit-btn');
+    if (nameEl) {
+        nameEl.textContent = `Selected: ${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
+        nameEl.classList.remove('hidden');
+    }
+    if (submitBtn) submitBtn.disabled = false;
+}
+
+async function submitHeroicImport() {
+    if (!selectedHeroicFile) return;
+
+    const reader = new FileReader();
+    reader.onload = async (e) => {
+        try {
+            const parsed = JSON.parse(e.target.result);
+            const res = await fetch('/api/import/heroic', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ installed: parsed })
+            });
+            if (!res.ok) {
+                showToast('Failed to import Heroic library JSON.', 'error');
+                return;
+            }
+            const data = await res.json();
+            closeImportModal();
+            renderScanResults(data);
+            showToast(`Imported ${data.total_games} Heroic games`, 'success');
+        } catch {
+            showToast('Invalid JSON file format.', 'error');
+        }
+    };
+    reader.readAsText(selectedHeroicFile);
+}
+
+// Social Report Card & SVG Badge (Category G)
+let activeCardAvatarImg = null;
+
+function openSocialCardModal() {
+    disableBodyScroll();
+    const modal = document.getElementById('social-card-modal');
+    if (!modal) return;
+    modal.classList.remove('hidden');
+
+    activeCardAvatarImg = null;
+    const steamid = currentScanData?.steamid || 'demo';
+    const badgeUrl = `${window.location.origin}/api/badge/${steamid}.svg`;
+    const previewImg = document.getElementById('badge-preview-img');
+    const mdInput = document.getElementById('badge-markdown-input');
+    if (previewImg) previewImg.src = `/api/badge/${steamid}.svg`;
+    if (mdInput) mdInput.value = `[![Linux Anti-Cheat Compatibility](${badgeUrl})](${window.location.origin}/?query=${steamid})`;
+
+    drawSocialReportCard();
+}
+
+function closeSocialCardModal() {
+    const modal = document.getElementById('social-card-modal');
+    if (modal) modal.classList.add('hidden');
+    enableBodyScroll();
+}
+
+function drawSocialReportCard() {
+    const canvas = document.getElementById('social-canvas');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const W = 1200;
+    const H = 630;
+    canvas.width = W;
+    canvas.height = H;
+
+    // Background gradient
+    const bgGrad = ctx.createLinearGradient(0, 0, W, H);
+    bgGrad.addColorStop(0, '#0d1117');
+    bgGrad.addColorStop(1, '#161b22');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Accent header border
+    ctx.fillStyle = '#e95420';
+    ctx.fillRect(0, 0, W, 6);
+
+    // Branding header
+    ctx.fillStyle = '#e95420';
+    ctx.beginPath();
+    ctx.arc(60, 60, 8, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#f0f6fc';
+    ctx.font = 'bold 28px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    ctx.fillText('CHEATSHEET', 80, 68);
+
+    ctx.fillStyle = '#8b949e';
+    ctx.font = '16px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    ctx.fillText('Steam Anti-Cheat & Linux Compatibility Report', 290, 66);
+
+    const data = currentScanData || {
+        personaname: 'Sample Gamer',
+        steamid: '76561198000000000',
+        total_games: 50,
+        playable_percentage: 84,
+        avatar: null,
+        status_counts: { Supported: 25, Running: 15, Broken: 5, Denied: 3, Unlisted: 2 },
+        deck_counts: { Verified: 20, Playable: 15, Unsupported: 10, Untested: 5 },
+        games: []
+    };
+
+    // Card frame
+    ctx.fillStyle = '#161b22';
+    ctx.strokeStyle = '#30363d';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(50, 100, W - 100, H - 150, 16);
+    ctx.fill();
+    ctx.stroke();
+
+    // User section with circular avatar
+    const avX = 80;
+    const avY = 130;
+    const avR = 28;
+
+    // Base fallback circle with user initial
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(avX + avR, avY + avR, avR, 0, Math.PI * 2);
+    ctx.closePath();
+    ctx.clip();
+    const avGrad = ctx.createLinearGradient(avX, avY, avX + avR * 2, avY + avR * 2);
+    avGrad.addColorStop(0, '#1f6feb');
+    avGrad.addColorStop(1, '#a371f7');
+    ctx.fillStyle = avGrad;
+    ctx.fillRect(avX, avY, avR * 2, avR * 2);
+
+    const initial = (data.personaname || 'G').trim().charAt(0).toUpperCase();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 24px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(initial, avX + avR, avY + avR);
+    ctx.restore();
+
+    // If avatar image is cached or available, draw over fallback
+    if (activeCardAvatarImg && activeCardAvatarImg.complete && activeCardAvatarImg.naturalWidth > 0) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(avX + avR, avY + avR, avR, 0, Math.PI * 2);
+        ctx.closePath();
+        ctx.clip();
+        ctx.drawImage(activeCardAvatarImg, avX, avY, avR * 2, avR * 2);
+        ctx.restore();
+    } else if (data.avatar && !activeCardAvatarImg) {
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => {
+            activeCardAvatarImg = img;
+            drawSocialReportCard();
+        };
+        img.src = data.avatar;
+    }
+
+    // Outer border ring for avatar
+    ctx.strokeStyle = '#58a6ff';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(avX + avR, avY + avR, avR, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Username and ID details next to avatar
+    const userTextX = avX + avR * 2 + 16;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = '#f0f6fc';
+    ctx.font = 'bold 30px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    ctx.fillText(data.personaname || 'Steam User', userTextX, 155);
+
+    ctx.fillStyle = '#8b949e';
+    ctx.font = '15px monospace';
+    ctx.fillText(`ID: ${data.steamid} • ${data.total_games} Total Games`, userTextX, 180);
+
+    // Playability Rate: "X% Linux Ready"
+    const rate = data.playable_percentage || 0;
+    ctx.fillStyle = '#2ea043';
+    ctx.font = 'bold 64px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    ctx.fillText(`${rate}%`, 80, 270);
+
+    ctx.fillStyle = '#f0f6fc';
+    ctx.font = 'bold 24px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    ctx.fillText('Linux Ready', 225, 242);
+
+    ctx.fillStyle = '#8b949e';
+    ctx.font = '15px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    ctx.fillText('Anti-cheat engines cleanly working with Proton or native Linux', 225, 267);
+
+    // Segmented Progress Bar
+    const barX = 80;
+    const barY = 300;
+    const barW = W - 160;
+    const barH = 20;
+    ctx.fillStyle = '#21262d';
+    ctx.beginPath();
+    ctx.roundRect(barX, barY, barW, barH, 10);
+    ctx.fill();
+
+    const total = data.total_games || 1;
+    const counts = data.status_counts || {};
+    let currentX = barX;
+
+    const segments = [
+        { count: counts['Supported'] || 0, color: '#2ea043' },
+        { count: counts['Running'] || 0, color: '#1f6feb' },
+        { count: counts['Planned'] || 0, color: '#a371f7' },
+        { count: counts['Broken'] || 0, color: '#d29922' },
+        { count: counts['Denied'] || 0, color: '#f85149' },
+        { count: counts['Unlisted'] || 0, color: '#484f58' }
+    ];
+
+    segments.forEach(seg => {
+        const segW = (seg.count / total) * barW;
+        if (segW > 0) {
+            ctx.fillStyle = seg.color;
+            ctx.fillRect(currentX, barY, segW, barH);
+            currentX += segW;
+        }
+    });
+
+    // Stats Grid
+    const statBoxes = [
+        { label: 'Supported', count: counts['Supported'] || 0, color: '#2ea043' },
+        { label: 'Running', count: counts['Running'] || 0, color: '#58a6ff' },
+        { label: 'Broken', count: counts['Broken'] || 0, color: '#d29922' },
+        { label: 'Denied', count: counts['Denied'] || 0, color: '#f85149' },
+        { label: 'Deck Verified', count: (data.deck_counts && data.deck_counts['Verified']) || 0, color: '#3fb950' }
+    ];
+
+    const boxW = (barW - 40) / 5;
+    statBoxes.forEach((box, i) => {
+        const bx = barX + i * (boxW + 10);
+        const by = 345;
+        ctx.fillStyle = '#0d1117';
+        ctx.strokeStyle = '#21262d';
+        ctx.beginPath();
+        ctx.roundRect(bx, by, boxW, 70, 8);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#8b949e';
+        ctx.font = '12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ctx.fillText(box.label, bx + 12, by + 25);
+
+        ctx.fillStyle = box.color;
+        ctx.font = 'bold 24px monospace';
+        ctx.fillText(String(box.count), bx + 12, by + 55);
+    });
+
+    // Top Blocked Games list preview
+    const blockedGames = (data.games || []).filter(g => g.status === 'Denied' || g.status === 'Broken').slice(0, 3);
+    ctx.fillStyle = '#8b949e';
+    ctx.font = 'bold 13px monospace';
+    ctx.fillText('NOTABLE INCOMPATIBLE TITLES (KERNEL ANTI-CHEAT):', barX, 450);
+
+    if (blockedGames.length > 0) {
+        blockedGames.forEach((g, idx) => {
+            const gx = barX + idx * (barW / 3);
+            ctx.fillStyle = '#f85149';
+            ctx.font = '12px monospace';
+            ctx.fillText('✕', gx, 475);
+
+            ctx.fillStyle = '#f0f6fc';
+            ctx.font = 'bold 14px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+            const title = g.name.length > 25 ? g.name.substring(0, 22) + '...' : g.name;
+            ctx.fillText(title, gx + 18, 475);
+
+            ctx.fillStyle = '#8b949e';
+            ctx.font = '12px monospace';
+            ctx.fillText((g.anticheats || []).join(', ') || 'Blocked Engine', gx + 18, 495);
+        });
+    } else {
+        ctx.fillStyle = '#2ea043';
+        ctx.font = '14px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ctx.fillText('Great news! No known titles blocked by kernel anti-cheat in this sample.', barX, 480);
+    }
+
+    // Watermark Footer
+    ctx.fillStyle = '#484f58';
+    ctx.font = '12px monospace';
+    ctx.fillText(`Generated by Cheatsheet Linux Migration Tool • ${new Date().toISOString().split('T')[0]}`, barX, 550);
+}
+
+function downloadSocialCardImage() {
+    const canvas = document.getElementById('social-canvas');
+    if (!canvas) return;
+    const a = document.createElement('a');
+    a.download = `cheatsheet-report-${currentScanData?.steamid || 'steam'}.png`;
+    a.href = canvas.toDataURL('image/png');
+    a.click();
+    showToast('Report card downloaded!', 'success');
+}
+
+async function copySocialCardImage() {
+    const canvas = document.getElementById('social-canvas');
+    if (!canvas) return;
+    try {
+        canvas.toBlob(async (blob) => {
+            if (!blob) return;
+            await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+            showToast('Report card copied to clipboard!', 'success');
+        });
+    } catch {
+        showToast('Clipboard image copying not supported by your browser.', 'warning');
+    }
+}
+
+async function copyBadgeMarkdown() {
+    const input = document.getElementById('badge-markdown-input');
+    if (!input) return;
+    try {
+        await navigator.clipboard.writeText(input.value);
+        showToast('Badge Markdown copied!', 'success');
+    } catch {
+        input.select();
+        document.execCommand('copy');
+        showToast('Badge Markdown copied!', 'success');
+    }
 }
 
 // Anti-Cheat News Feed / Recent Updates Modal
@@ -1212,6 +2128,9 @@ window.showPrivacyHelpModal = showPrivacyHelpModal;
 window.closePrivacyHelpModal = closePrivacyHelpModal;
 window.selectStatusFilter = selectStatusFilter;
 window.selectProtonDBFilter = selectProtonDBFilter;
+window.selectDeckFilter = selectDeckFilter;
+window.onDeckFilterChange = onDeckFilterChange;
+window.selectWishlistConfidenceFilter = selectWishlistConfidenceFilter;
 window.onAntiCheatFilterChange = onAntiCheatFilterChange;
 window.onProtonDBFilterChange = onProtonDBFilterChange;
 window.onFeatureFilterChange = onFeatureFilterChange;
@@ -1221,4 +2140,26 @@ window.setViewMode = setViewMode;
 window.handleScan = handleScan;
 window.exportData = exportData;
 window.dismissAlert = dismissAlert;
+window.loadDemo = loadDemo;
+window.retryLastScan = retryLastScan;
+window.setScanMode = setScanMode;
+window.applyTweakPreset = applyTweakPreset;
+window.updateGeneratedLaunchOptions = updateGeneratedLaunchOptions;
+window.copyLaunchOptions = copyLaunchOptions;
+window.openSquadModal = openSquadModal;
+window.closeSquadModal = closeSquadModal;
+window.loadSampleSquad = loadSampleSquad;
+window.runSquadScan = runSquadScan;
+window.openImportModal = openImportModal;
+window.closeImportModal = closeImportModal;
+window.switchImportTab = switchImportTab;
+window.loadSampleImportText = loadSampleImportText;
+window.submitTextImport = submitTextImport;
+window.handleHeroicFileSelect = handleHeroicFileSelect;
+window.submitHeroicImport = submitHeroicImport;
+window.openSocialCardModal = openSocialCardModal;
+window.closeSocialCardModal = closeSocialCardModal;
+window.downloadSocialCardImage = downloadSocialCardImage;
+window.copySocialCardImage = copySocialCardImage;
+window.copyBadgeMarkdown = copyBadgeMarkdown;
 

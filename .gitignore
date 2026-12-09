@@ -45,5 +45,7 @@ Thumbs.db
 
 # Runtime data cache (seed_games.json is kept tracked for instant cold boot)
 data/games_cache.json
+data/deck_cache.json
+data/protondb_cache.json
 data/.bot_salt
 *.log

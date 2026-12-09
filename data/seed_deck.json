@@ -1,0 +1,168 @@
+{
+  "730": {
+    "category": 2,
+    "category_name": "Playable",
+    "test_results": [
+      {"display": 1, "test_loc_token": "Default controller configuration functions well"},
+      {"display": 1, "test_loc_token": "Shows Steam Deck controller icons"},
+      {"display": 2, "test_loc_token": "Entering text requires manually invoking the on-screen keyboard"}
+    ]
+  },
+  "1172470": {
+    "category": 2,
+    "category_name": "Playable",
+    "test_results": [
+      {"display": 1, "test_loc_token": "Default controller configuration functions well"},
+      {"display": 2, "test_loc_token": "In-game text may be difficult to read on small screen"}
+    ]
+  },
+  "976730": {
+    "category": 2,
+    "category_name": "Playable",
+    "test_results": [
+      {"display": 1, "test_loc_token": "Single-player campaign fully playable"},
+      {"display": 2, "test_loc_token": "Non-EAC launch required for single-player bypass; matchmaking disabled"}
+    ]
+  },
+  "381210": {
+    "category": 3,
+    "category_name": "Verified",
+    "test_results": [
+      {"display": 1, "test_loc_token": "All functionality accessible when using default controller configuration"},
+      {"display": 1, "test_loc_token": "Shows Steam Deck controller icons"},
+      {"display": 1, "test_loc_token": "In-game interface text is legible"}
+    ]
+  },
+  "252490": {
+    "category": 1,
+    "category_name": "Unsupported",
+    "test_results": [
+      {"display": 4, "test_loc_token": "Anti-cheat configuration does not support SteamOS / Proton multiplayer"}
+    ]
+  },
+  "359550": {
+    "category": 1,
+    "category_name": "Unsupported",
+    "test_results": [
+      {"display": 4, "test_loc_token": "BattlEye anti-cheat blocks Proton compatibility"}
+    ]
+  },
+  "1085660": {
+    "category": 1,
+    "category_name": "Unsupported",
+    "test_results": [
+      {"display": 4, "test_loc_token": "Bungie does not permit running Destiny 2 on SteamOS or Proton"}
+    ]
+  },
+  "1517290": {
+    "category": 1,
+    "category_name": "Unsupported",
+    "test_results": [
+      {"display": 4, "test_loc_token": "EA AntiCheat requires Windows kernel driver"}
+    ]
+  },
+  "578080": {
+    "category": 1,
+    "category_name": "Unsupported",
+    "test_results": [
+      {"display": 4, "test_loc_token": "PUBG BattlEye & Zakynthos anti-cheat unsupported"}
+    ]
+  },
+  "1245620": {
+    "category": 3,
+    "category_name": "Verified",
+    "test_results": [
+      {"display": 1, "test_loc_token": "All functionality accessible with default controller config"},
+      {"display": 1, "test_loc_token": "Shows Steam Deck controller icons"},
+      {"display": 1, "test_loc_token": "In-game interface text is legible"},
+      {"display": 1, "test_loc_token": "Default graphics configuration performs well on Steam Deck"}
+    ]
+  },
+  "553850": {
+    "category": 2,
+    "category_name": "Playable",
+    "test_results": [
+      {"display": 1, "test_loc_token": "Controller supported"},
+      {"display": 2, "test_loc_token": "Game performance varies depending on planet graphics"}
+    ]
+  },
+  "221100": {
+    "category": 1,
+    "category_name": "Unsupported",
+    "test_results": [
+      {"display": 4, "test_loc_token": "BattlEye multiplayer servers kick Proton users"}
+    ]
+  },
+  "1091500": {
+    "category": 3,
+    "category_name": "Verified",
+    "test_results": [
+      {"display": 1, "test_loc_token": "Includes Steam Deck graphics preset"},
+      {"display": 1, "test_loc_token": "Full controller support with native glyphs"}
+    ]
+  },
+  "620": {
+    "category": 3,
+    "category_name": "Verified",
+    "test_results": [
+      {"display": 1, "test_loc_token": "Native Linux build performs excellently at 60-90 FPS"}
+    ]
+  },
+  "1145360": {
+    "category": 3,
+    "category_name": "Verified",
+    "test_results": [
+      {"display": 1, "test_loc_token": "Full controller support, pristine frame pacing"}
+    ]
+  },
+  "230410": {
+    "category": 2,
+    "category_name": "Playable",
+    "test_results": [
+      {"display": 1, "test_loc_token": "Full controller support"},
+      {"display": 2, "test_loc_token": "Requires launcher touchscreen or trackpad interaction"}
+    ]
+  },
+  "594650": {
+    "category": 1,
+    "category_name": "Unsupported",
+    "test_results": [
+      {"display": 4, "test_loc_token": "CryEngine Easy Anti-Cheat Linux configuration disabled"}
+    ]
+  },
+  "1938090": {
+    "category": 1,
+    "category_name": "Unsupported",
+    "test_results": [
+      {"display": 4, "test_loc_token": "Ricochet Ring 0 kernel driver not compatible with Proton"}
+    ]
+  },
+  "413150": {
+    "category": 3,
+    "category_name": "Verified",
+    "test_results": [
+      {"display": 1, "test_loc_token": "Native Linux build, excellent battery life"}
+    ]
+  },
+  "883710": {
+    "category": 3,
+    "category_name": "Verified",
+    "test_results": [
+      {"display": 1, "test_loc_token": "Verified for Steam Deck"}
+    ]
+  },
+  "292030": {
+    "category": 3,
+    "category_name": "Verified",
+    "test_results": [
+      {"display": 1, "test_loc_token": "Verified for Steam Deck"}
+    ]
+  },
+  "105600": {
+    "category": 3,
+    "category_name": "Verified",
+    "test_results": [
+      {"display": 1, "test_loc_token": "Native Linux build"}
+    ]
+  }
+}

@@ -46,6 +46,22 @@ DEMO_PROFILES = {
             SteamGame(appid=105600, name="Terraria", playtime_forever=6700),
             SteamGame(appid=1091500, name="Cyberpunk 2077", playtime_forever=5400),
         ]
+    },
+    "wishlist": {
+        "personaname": "Taylor (Wishlist Shopper)",
+        "steamid": "76561198000000003",
+        "avatar": "https://avatars.steamstatic.com/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg",
+        "profileurl": "https://steamcommunity.com/profiles/76561198000000003",
+        "games": [
+            SteamGame(appid=1245620, name="ELDEN RING", priority=1),
+            SteamGame(appid=1091500, name="Cyberpunk 2077", priority=2),
+            SteamGame(appid=976730, name="Halo: The Master Chief Collection", priority=3),
+            SteamGame(appid=1085660, name="Destiny 2", priority=4),
+            SteamGame(appid=359550, name="Tom Clancy's Rainbow Six Siege", priority=5),
+            SteamGame(appid=1145360, name="Hades", priority=6),
+            SteamGame(appid=1938090, name="Call of Duty®", priority=7),
+            SteamGame(appid=413150, name="Stardew Valley", priority=8),
+        ]
     }
 }
 

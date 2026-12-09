@@ -113,3 +113,47 @@
     border: 1px solid rgba(110, 118, 129, 0.3);
 }
 
+/* Steam Deck Verified Categories */
+.deck-badge-verified {
+    background-color: rgba(46, 160, 67, 0.18);
+    color: #3fb950;
+    border: 1px solid rgba(46, 160, 67, 0.45);
+}
+
+.deck-badge-playable {
+    background-color: rgba(210, 153, 34, 0.18);
+    color: #d29922;
+    border: 1px solid rgba(210, 153, 34, 0.45);
+}
+
+.deck-badge-unsupported {
+    background-color: rgba(248, 81, 73, 0.18);
+    color: #f85149;
+    border: 1px solid rgba(248, 81, 73, 0.45);
+}
+
+.deck-badge-untested {
+    background-color: rgba(110, 118, 129, 0.12);
+    color: #8b949e;
+    border: 1px solid rgba(110, 118, 129, 0.3);
+}
+
+/* Buying Confidence Badges */
+.confidence-badge-confident {
+    background-color: rgba(46, 160, 67, 0.18);
+    color: #3fb950;
+    border: 1px solid rgba(46, 160, 67, 0.45);
+}
+
+.confidence-badge-singleplayer {
+    background-color: rgba(210, 153, 34, 0.18);
+    color: #d29922;
+    border: 1px solid rgba(210, 153, 34, 0.45);
+}
+
+.confidence-badge-donotbuy {
+    background-color: rgba(248, 81, 73, 0.18);
+    color: #f85149;
+    border: 1px solid rgba(248, 81, 73, 0.45);
+}
+

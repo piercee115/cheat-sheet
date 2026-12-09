@@ -19,8 +19,34 @@
             </p>
         </div>
 
+        <!-- Mode Toggle & Squad / Import Utility Bar -->
+        <div class="mt-4 flex flex-wrap items-center justify-between gap-2 max-w-2xl">
+            <div class="inline-flex p-0.5 bg-[#0d1117] border border-[#30363d] rounded-lg text-xs font-medium">
+                <button type="button" id="mode-btn-library" onclick="setScanMode('library')" class="px-3 py-1.5 rounded-md bg-[#21262d] text-[#f0f6fc] transition flex items-center gap-1.5">
+                    <svg class="w-3.5 h-3.5 text-[#2ea043]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
+                    <span>Owned Library</span>
+                </button>
+                <button type="button" id="mode-btn-wishlist" onclick="setScanMode('wishlist')" class="px-3 py-1.5 rounded-md text-[#8b949e] hover:text-[#f0f6fc] transition flex items-center gap-1.5">
+                    <svg class="w-3.5 h-3.5 text-[#e95420]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path></svg>
+                    <span>Steam Wishlist</span>
+                </button>
+            </div>
+
+            <div class="flex items-center gap-2 text-xs">
+                <button type="button" onclick="openSquadModal()" class="px-2.5 py-1.5 bg-[#21262d] hover:bg-[#30363d] text-[#c9d1d9] rounded-lg border border-[#30363d] transition flex items-center gap-1.5 font-medium" title="Compare multiple libraries for LAN parties & co-op">
+                    <svg class="w-3.5 h-3.5 text-[#58a6ff]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
+                    <span>Squad Check</span>
+                </button>
+                <button type="button" onclick="openImportModal()" class="px-2.5 py-1.5 bg-[#21262d] hover:bg-[#30363d] text-[#c9d1d9] rounded-lg border border-[#30363d] transition flex items-center gap-1.5 font-medium" title="Import games from Heroic Games Launcher or paste plain text titles">
+                    <svg class="w-3.5 h-3.5 text-[#bc8cff]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
+                    <span>Import Library</span>
+                </button>
+            </div>
+        </div>
+
         <!-- Universal Search Form -->
-        <form id="scan-form" onsubmit="handleScan(event); return false;" class="mt-5 max-w-2xl">
+        <form id="scan-form" onsubmit="handleScan(event); return false;" class="mt-3 max-w-2xl">
+            <input type="hidden" id="scan-mode-input" name="mode" value="library">
             <div class="flex flex-col sm:flex-row gap-2">
                 <div class="relative flex-grow">
                     <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-[#6e7681]">
@@ -59,13 +85,16 @@
 
         <!-- Quick Sample Profiles & Help -->
         <div class="mt-4 pt-4 border-t border-[#21262d] flex flex-wrap items-center justify-between gap-3 text-xs text-[#8b949e]">
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-2 flex-wrap">
                 <span class="text-[#6e7681]">Try sample libraries:</span>
                 <button onclick="loadDemo('competitive')" class="px-2 py-1 rounded bg-[#21262d] hover:bg-[#30363d] text-[#c9d1d9] border border-[#30363d] transition">
                     Competitive Multiplayer
                 </button>
                 <button onclick="loadDemo('steamdeck')" class="px-2 py-1 rounded bg-[#21262d] hover:bg-[#30363d] text-[#c9d1d9] border border-[#30363d] transition">
                     Steam Deck Favorites
+                </button>
+                <button onclick="loadDemo('wishlist')" class="px-2 py-1 rounded bg-[#21262d] hover:bg-[#30363d] text-[#c9d1d9] border border-[#30363d] transition">
+                    Wishlist Planner
                 </button>
             </div>
             <button onclick="showPrivacyHelpModal()" class="text-[#58a6ff] hover:underline flex items-center gap-1">
@@ -150,8 +179,12 @@
                     </div>
                 </div>
 
-                <!-- Export Data Buttons -->
+                <!-- Export & Share Buttons -->
                 <div class="flex items-center gap-2 self-stretch sm:self-auto text-xs">
+                    <button onclick="openSocialCardModal()" class="flex-1 sm:flex-none px-3 py-1.5 bg-[#238636]/20 hover:bg-[#238636]/30 text-[#2ea043] rounded-lg border border-[#2ea043]/40 transition flex items-center justify-center gap-1.5 font-medium" title="Generate shareable 1200x630 social report card">
+                        <svg class="w-3.5 h-3.5 text-[#2ea043]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"></path></svg>
+                        <span>Report Card</span>
+                    </button>
                     <button onclick="exportData('json')" class="flex-1 sm:flex-none px-3 py-1.5 bg-[#21262d] hover:bg-[#30363d] text-[#c9d1d9] rounded-lg border border-[#30363d] transition flex items-center justify-center gap-1.5">
                         <svg class="w-3.5 h-3.5 text-[#8b949e]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
                         <span>JSON</span>
@@ -251,6 +284,63 @@
                     Crowdsourced from <a href="https://www.protondb.com" target="_blank" rel="noopener noreferrer" class="text-[#58a6ff] hover:underline">ProtonDB</a>
                 </div>
             </div>
+
+            <!-- Valve Steam Deck Verified Summary Bar -->
+            <div class="pt-2.5 border-t border-[#21262d] flex flex-wrap items-center justify-between gap-2.5 text-xs">
+                <div class="flex items-center gap-2 flex-wrap">
+                    <span class="text-[11px] text-[#8b949e] font-mono uppercase tracking-wider font-semibold">Steam Deck:</span>
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                        <span onclick="selectDeckFilter('Verified')" class="px-2 py-0.5 rounded text-[11px] font-mono deck-badge-verified cursor-pointer hover:opacity-80 transition" title="Filter by Steam Deck Verified">
+                            Verified: <span id="stat-deck-verified" class="font-bold">0</span>
+                        </span>
+                        <span onclick="selectDeckFilter('Playable')" class="px-2 py-0.5 rounded text-[11px] font-mono deck-badge-playable cursor-pointer hover:opacity-80 transition" title="Filter by Steam Deck Playable">
+                            Playable: <span id="stat-deck-playable" class="font-bold">0</span>
+                        </span>
+                        <span onclick="selectDeckFilter('Unsupported')" class="px-2 py-0.5 rounded text-[11px] font-mono deck-badge-unsupported cursor-pointer hover:opacity-80 transition" title="Filter by Unsupported">
+                            Unsupported: <span id="stat-deck-unsupported" class="font-bold">0</span>
+                        </span>
+                        <span onclick="selectDeckFilter('Untested')" class="px-2 py-0.5 rounded text-[11px] font-mono deck-badge-untested cursor-pointer hover:opacity-80 transition" title="Filter by Untested">
+                            Untested: <span id="stat-deck-untested" class="font-bold">0</span>
+                        </span>
+                    </div>
+                </div>
+                <div class="text-[11px] text-[#8b949e]">
+                    Official Valve SteamOS Compatibility
+                </div>
+            </div>
+
+            <!-- Wishlist Buying Confidence Advice Banner -->
+            <div id="wishlist-readiness-banner" class="hidden pt-3 border-t border-[#21262d] space-y-2">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold text-[#f0f6fc] flex items-center gap-1.5 uppercase font-mono tracking-wider">
+                        <svg class="w-3.5 h-3.5 text-[#e95420]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path></svg>
+                        <span>Wishlist Linux Readiness Advice</span>
+                    </span>
+                    <span class="text-[11px] text-[#8b949e]">Safe purchasing recommendations</span>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                    <div class="bg-[#0d1117] p-2.5 rounded-lg border border-[#2ea043]/40 cursor-pointer hover:bg-[#2ea043]/10 transition" onclick="selectWishlistConfidenceFilter('Buy with Confidence')">
+                        <div class="flex items-center justify-between">
+                            <span class="font-bold text-[#2ea043]">Buy with Confidence</span>
+                            <span id="stat-wishlist-confident" class="text-base font-bold font-mono text-[#2ea043]">0</span>
+                        </div>
+                        <p class="text-[11px] text-[#8b949e] mt-0.5">Gold/Plat or Deck Verified & clean anti-cheat.</p>
+                    </div>
+                    <div class="bg-[#0d1117] p-2.5 rounded-lg border border-[#d29922]/40 cursor-pointer hover:bg-[#d29922]/10 transition" onclick="selectWishlistConfidenceFilter('Single-Player Only')">
+                        <div class="flex items-center justify-between">
+                            <span class="font-bold text-[#d29922]">Single-Player Only</span>
+                            <span id="stat-wishlist-singleplayer" class="text-base font-bold font-mono text-[#d29922]">0</span>
+                        </div>
+                        <p class="text-[11px] text-[#8b949e] mt-0.5">Campaign playable; multiplayer blocked or requires bypass.</p>
+                    </div>
+                    <div class="bg-[#0d1117] p-2.5 rounded-lg border border-[#f85149]/40 cursor-pointer hover:bg-[#f85149]/10 transition" onclick="selectWishlistConfidenceFilter('Do Not Buy for Linux')">
+                        <div class="flex items-center justify-between">
+                            <span class="font-bold text-[#f85149]">Do Not Buy for Linux</span>
+                            <span id="stat-wishlist-donotbuy" class="text-base font-bold font-mono text-[#f85149]">0</span>
+                        </div>
+                        <p class="text-[11px] text-[#8b949e] mt-0.5">Kernel anti-cheat explicitly denies Proton/Wine.</p>
+                    </div>
+            </div>
         </div>
 
         <!-- Filter & Search Controls Bar -->
@@ -275,6 +365,9 @@
                     </button>
                     <button onclick="selectStatusFilter('Unlisted')" id="pill-unlisted" class="status-pill px-2.5 py-1 rounded text-xs font-medium transition bg-[#21262d] text-[#8b949e] hover:bg-[#30363d]">
                         Unlisted (<span id="pill-unlisted-count">0</span>)
+                    </button>
+                    <button onclick="selectDeckFilter('Verified')" id="pill-deck-verified" class="status-pill px-2.5 py-1 rounded text-xs font-medium transition bg-[#21262d] text-[#2ea043] hover:bg-[#30363d]" title="Filter by official Steam Deck Verified">
+                        Deck Verified (<span id="pill-deck-count">0</span>)
                     </button>
                 </div>
 
@@ -302,7 +395,7 @@
                         class="w-full px-3 py-2 bg-[#0d1117] border border-[#30363d] rounded-lg text-xs text-[#f0f6fc] placeholder-[#6e7681] focus:border-[#58a6ff] focus:outline-none font-mono"
                     >
                 </div>
-                <div class="sm:col-span-3">
+                <div class="sm:col-span-2">
                     <select id="anticheat-filter" onchange="onAntiCheatFilterChange(event)" class="w-full px-3 py-2 bg-[#0d1117] border border-[#30363d] rounded-lg text-xs text-[#c9d1d9] focus:outline-none">
                         <option value="">All Anti-Cheat Systems</option>
                     </select>
@@ -319,11 +412,20 @@
                     </select>
                 </div>
                 <div class="sm:col-span-2">
-                    <select id="feature-filter" onchange="onFeatureFilterChange(event)" class="w-full px-3 py-2 bg-[#0d1117] border border-[#30363d] rounded-lg text-xs text-[#c9d1d9] focus:outline-none">
-                        <option value="">All Features</option>
-                        <option value="has_notes">With Workaround Notes</option>
-                        <option value="has_updates">With Status Timeline</option>
-                        <option value="native_only">Native Linux Only</option>
+                    <select id="deck-filter" onchange="onDeckFilterChange(event)" class="w-full px-3 py-2 bg-[#0d1117] border border-[#30363d] rounded-lg text-xs text-[#c9d1d9] focus:outline-none">
+                        <option value="">All Steam Deck</option>
+                        <option value="Verified">Verified</option>
+                        <option value="Playable">Playable</option>
+                        <option value="Unsupported">Unsupported</option>
+                        <option value="Untested">Untested</option>
+                    </select>
+                </div>
+                <div class="sm:col-span-1">
+                    <select id="feature-filter" onchange="onFeatureFilterChange(event)" class="w-full px-2 py-2 bg-[#0d1117] border border-[#30363d] rounded-lg text-xs text-[#c9d1d9] focus:outline-none">
+                        <option value="">Features</option>
+                        <option value="has_notes">Workarounds</option>
+                        <option value="has_updates">Timeline</option>
+                        <option value="native_only">Native Only</option>
                     </select>
                 </div>
                 <div class="sm:col-span-2">
@@ -331,6 +433,7 @@
                         <option value="status_priority">Sort: Problematic First</option>
                         <option value="status_supported">Sort: Playable First</option>
                         <option value="protondb_tier">Sort: ProtonDB Tier</option>
+                        <option value="deck_verified">Sort: Deck Verified</option>
                         <option value="protondb_borked">Sort: ProtonDB Borked</option>
                         <option value="playtime_desc">Sort: Most Played</option>
                         <option value="name_asc">Sort: Title (A-Z)</option>
@@ -361,6 +464,12 @@
                                 <div class="flex items-center gap-1">
                                     <span>ProtonDB</span>
                                     <span id="col-sort-protondb" class="text-[10px] text-[#6e7681]">↕</span>
+                                </div>
+                            </th>
+                            <th class="py-2.5 px-3 cursor-pointer hover:text-[#f0f6fc] transition" onclick="handleColumnSort('deck')" title="Sort by Steam Deck Verified">
+                                <div class="flex items-center gap-1">
+                                    <span>Steam Deck</span>
+                                    <span id="col-sort-deck" class="text-[10px] text-[#6e7681]">↕</span>
                                 </div>
                             </th>
                             <th class="py-2.5 px-3 cursor-pointer hover:text-[#f0f6fc] transition" onclick="handleColumnSort('name')" title="Sort by Game Title">
@@ -429,9 +538,10 @@
 
             <div class="absolute bottom-3 left-4 right-4 flex items-end justify-between gap-3">
                 <div class="space-y-1">
-                    <div class="flex items-center gap-2">
+                    <div class="flex items-center gap-2 flex-wrap">
                         <span id="modal-status-badge" class="px-2 py-0.5 rounded text-xs font-semibold font-mono shadow"></span>
                         <span id="modal-protondb-badge" class="px-2 py-0.5 rounded text-xs font-semibold font-mono shadow"></span>
+                        <span id="modal-deck-badge" class="px-2 py-0.5 rounded text-xs font-semibold font-mono shadow"></span>
                     </div>
                     <h2 id="modal-game-title" class="text-base sm:text-lg font-bold text-[#f0f6fc] tracking-tight"></h2>
                     <span id="modal-appid-text" class="text-[11px] text-[#8b949e] font-mono"></span>
@@ -442,10 +552,10 @@
         <!-- Scrollable Modal Body -->
         <div class="p-5 overflow-y-auto space-y-5 text-xs">
             <!-- Key Metadata Strip -->
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
                 <div class="bg-[#0d1117] p-2.5 rounded-lg border border-[#21262d]">
-                    <span class="text-[10px] text-[#8b949e] font-mono uppercase block">Anti-Cheat Engine</span>
-                    <span id="modal-anticheats" class="font-semibold text-[#f0f6fc] text-xs">None</span>
+                    <span class="text-[10px] text-[#8b949e] font-mono uppercase block">Anti-Cheat</span>
+                    <span id="modal-anticheats" class="font-semibold text-[#f0f6fc] text-xs truncate block">None</span>
                 </div>
                 <div class="bg-[#0d1117] p-2.5 rounded-lg border border-[#21262d]">
                     <span class="text-[10px] text-[#8b949e] font-mono uppercase block">Linux Execution</span>
@@ -456,13 +566,114 @@
                     <span id="modal-protondb-score" class="font-semibold text-[#ffd700] text-xs">—</span>
                 </div>
                 <div class="bg-[#0d1117] p-2.5 rounded-lg border border-[#21262d]">
+                    <span class="text-[10px] text-[#8b949e] font-mono uppercase block">Steam Deck</span>
+                    <span id="modal-deck-status" class="font-semibold text-[#2ea043] text-xs">Untested</span>
+                </div>
+                <div class="bg-[#0d1117] p-2.5 rounded-lg border border-[#21262d]">
                     <span class="text-[10px] text-[#8b949e] font-mono uppercase block">AWACY Updated</span>
                     <span id="modal-date-changed" class="font-semibold text-[#8b949e] text-xs">—</span>
                 </div>
             </div>
 
+            <!-- Linux Launch Options & Tweak Generator (Category B) -->
+            <div class="space-y-3 pt-2 border-t border-[#21262d]">
+                <div class="flex items-center justify-between">
+                    <h3 class="font-bold text-[#f0f6fc] flex items-center gap-1.5 text-xs uppercase tracking-wide">
+                        <svg class="w-3.5 h-3.5 text-[#e95420]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                        <span>Tweak & Launch Options Configurator</span>
+                    </h3>
+                    <span class="text-[11px] text-[#8b949e] font-mono">Proper process wrapper hierarchy</span>
+                </div>
+
+                <!-- Presets Bar -->
+                <div class="flex flex-wrap gap-1.5">
+                    <span class="text-[11px] text-[#8b949e] self-center mr-1">Presets:</span>
+                    <button type="button" onclick="applyTweakPreset('deck')" class="px-2 py-1 rounded bg-[#21262d] hover:bg-[#30363d] text-[#c9d1d9] border border-[#30363d] text-[11px] font-mono transition">
+                        Steam Deck Handheld (40Hz / FSR)
+                    </button>
+                    <button type="button" onclick="applyTweakPreset('desktop')" class="px-2 py-1 rounded bg-[#21262d] hover:bg-[#30363d] text-[#c9d1d9] border border-[#30363d] text-[11px] font-mono transition">
+                        Desktop Performance
+                    </button>
+                    <button type="button" onclick="applyTweakPreset('nvidia')" class="px-2 py-1 rounded bg-[#21262d] hover:bg-[#30363d] text-[#c9d1d9] border border-[#30363d] text-[11px] font-mono transition">
+                        Nvidia DLSS / Raytracing
+                    </button>
+                    <button type="button" onclick="applyTweakPreset('crash')" class="px-2 py-1 rounded bg-[#21262d] hover:bg-[#30363d] text-[#c9d1d9] border border-[#30363d] text-[11px] font-mono transition">
+                        Proton Crash Logs
+                    </button>
+                    <button type="button" id="btn-tweak-noeac" onclick="applyTweakPreset('noeac')" class="px-2 py-1 rounded bg-[#21262d] hover:bg-[#30363d] text-[#f85149] border border-[#f85149]/40 text-[11px] font-mono transition">
+                        EAC Bypass (-noeac)
+                    </button>
+                </div>
+
+                <!-- Custom Options Checklist -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs bg-[#0d1117] p-3 rounded-lg border border-[#21262d]">
+                    <label class="flex items-center gap-2 cursor-pointer">
+                        <input type="checkbox" id="tweak-gamemode" onchange="updateGeneratedLaunchOptions()" class="rounded bg-[#161b22] border-[#30363d] text-[#2ea043] focus:ring-0">
+                        <span class="text-[#c9d1d9]">gamemoderun</span>
+                    </label>
+                    <label class="flex items-center gap-2 cursor-pointer">
+                        <input type="checkbox" id="tweak-mangohud" onchange="updateGeneratedLaunchOptions()" class="rounded bg-[#161b22] border-[#30363d] text-[#2ea043] focus:ring-0">
+                        <span class="text-[#c9d1d9]">mangohud</span>
+                    </label>
+                    <label class="flex items-center gap-2 cursor-pointer">
+                        <input type="checkbox" id="tweak-gamescope" onchange="updateGeneratedLaunchOptions()" class="rounded bg-[#161b22] border-[#30363d] text-[#2ea043] focus:ring-0">
+                        <span class="text-[#c9d1d9]">gamescope</span>
+                    </label>
+                    <label class="flex items-center gap-2 cursor-pointer">
+                        <input type="checkbox" id="tweak-protonlog" onchange="updateGeneratedLaunchOptions()" class="rounded bg-[#161b22] border-[#30363d] text-[#2ea043] focus:ring-0">
+                        <span class="text-[#c9d1d9]">PROTON_LOG=1</span>
+                    </label>
+                    <label class="flex items-center gap-2 cursor-pointer">
+                        <input type="checkbox" id="tweak-nvapi" onchange="updateGeneratedLaunchOptions()" class="rounded bg-[#161b22] border-[#30363d] text-[#2ea043] focus:ring-0">
+                        <span class="text-[#c9d1d9]">Nvidia NVAPI / DLSS</span>
+                    </label>
+                    <label class="flex items-center gap-2 cursor-pointer">
+                        <input type="checkbox" id="tweak-dxr" onchange="updateGeneratedLaunchOptions()" class="rounded bg-[#161b22] border-[#30363d] text-[#2ea043] focus:ring-0">
+                        <span class="text-[#c9d1d9]">VKD3D Raytracing</span>
+                    </label>
+                    <label class="flex items-center gap-2 cursor-pointer col-span-2">
+                        <input type="checkbox" id="tweak-noeac" onchange="updateGeneratedLaunchOptions()" class="rounded bg-[#161b22] border-[#30363d] text-[#f85149] focus:ring-0">
+                        <span class="text-[#f85149] font-medium">EAC Bypass (-noeac)</span>
+                    </label>
+                </div>
+
+                <!-- Live Generated Command Line Display -->
+                <div>
+                    <label class="text-[10px] text-[#8b949e] font-mono uppercase block mb-1">Generated Steam Launch Options</label>
+                    <div class="flex items-center gap-2">
+                        <input
+                            type="text"
+                            id="generated-launch-options"
+                            readonly
+                            value="%command%"
+                            class="w-full px-3 py-2 bg-[#0d1117] border border-[#30363d] rounded-lg text-xs font-mono text-[#58a6ff] select-all focus:outline-none"
+                        >
+                        <button
+                            type="button"
+                            onclick="copyLaunchOptions()"
+                            class="px-3.5 py-2 bg-[#238636] hover:bg-[#2ea043] text-white rounded-lg text-xs font-medium whitespace-nowrap transition flex items-center gap-1.5 active:scale-[0.98]"
+                        >
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+                            <span>Copy</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Valve Steam Deck Verification Tests (Category A) -->
+            <div id="modal-deck-section" class="space-y-2 pt-2 border-t border-[#21262d]">
+                <div class="flex items-center justify-between">
+                    <h3 class="font-bold text-[#f0f6fc] flex items-center gap-1.5 text-xs uppercase tracking-wide">
+                        <svg class="w-3.5 h-3.5 text-[#2ea043]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="2"></rect><circle cx="8" cy="12" r="2"></circle><circle cx="16" cy="12" r="2"></circle></svg>
+                        <span>Official Steam Deck Compatibility Tests</span>
+                    </h3>
+                    <span id="modal-deck-status-text" class="text-[11px] font-mono text-[#8b949e]"></span>
+                </div>
+                <div id="modal-deck-tests-container" class="space-y-1.5"></div>
+            </div>
+
             <!-- Notes & Workarounds Section -->
-            <div class="space-y-2">
+            <div class="space-y-2 pt-2 border-t border-[#21262d]">
                 <div class="flex items-center justify-between">
                     <h3 class="font-bold text-[#f0f6fc] flex items-center gap-1.5 text-xs uppercase tracking-wide">
                         <svg class="w-3.5 h-3.5 text-[#58a6ff]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
@@ -496,6 +707,199 @@
         <div class="p-3 bg-[#0d1117] border-t border-[#21262d] flex justify-between items-center text-xs">
             <span class="text-[#8b949e] text-[11px]">Data cross-referenced with AreWeAntiCheatYet & ProtonDB</span>
             <button onclick="closeGameDetailModal()" class="px-4 py-1.5 bg-[#21262d] hover:bg-[#30363d] text-[#c9d1d9] rounded border border-[#30363d] transition font-medium">
+                Close
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Multiplayer Squad Check Modal (Category D) -->
+<div id="squad-modal" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto cursor-pointer" onclick="handleModalBackdropClick(event, 'squad-modal')">
+    <div class="bg-[#161b22] border border-[#30363d] rounded-xl max-w-3xl w-full my-8 overflow-hidden shadow-2xl flex flex-col max-h-[90vh] cursor-default" onclick="event.stopPropagation()">
+        <div class="p-4 border-b border-[#21262d] flex justify-between items-center bg-[#0d1117]">
+            <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#58a6ff]"></span>
+                <h3 class="text-sm font-bold text-[#f0f6fc]">Multiplayer Squad & LAN Party Planner ("Squad Check")</h3>
+            </div>
+            <button onclick="closeSquadModal()" class="text-[#8b949e] hover:text-[#f0f6fc]">✕</button>
+        </div>
+        <div class="p-5 overflow-y-auto space-y-4 text-xs">
+            <p class="text-[#8b949e] leading-relaxed">
+                Compare owned libraries across up to 4 Steam friends to compute intersections: discover multiplayer games that run cleanly for everyone, games blocked by kernel anti-cheat, and missing titles.
+            </p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                    <label class="text-[11px] text-[#8b949e] font-mono block mb-1">Squad Member 1 (Host)</label>
+                    <input type="text" id="squad-input-1" placeholder="SteamID64, vanity URL name, or full profile..." class="w-full px-3 py-2 bg-[#0d1117] border border-[#30363d] rounded-lg font-mono text-xs text-[#f0f6fc] focus:border-[#58a6ff] focus:outline-none">
+                </div>
+                <div>
+                    <label class="text-[11px] text-[#8b949e] font-mono block mb-1">Squad Member 2</label>
+                    <input type="text" id="squad-input-2" placeholder="SteamID64, vanity URL name, or full profile..." class="w-full px-3 py-2 bg-[#0d1117] border border-[#30363d] rounded-lg font-mono text-xs text-[#f0f6fc] focus:border-[#58a6ff] focus:outline-none">
+                </div>
+                <div>
+                    <label class="text-[11px] text-[#8b949e] font-mono block mb-1">Squad Member 3 (Optional)</label>
+                    <input type="text" id="squad-input-3" placeholder="SteamID64, vanity URL name, or full profile..." class="w-full px-3 py-2 bg-[#0d1117] border border-[#30363d] rounded-lg font-mono text-xs text-[#f0f6fc] focus:border-[#58a6ff] focus:outline-none">
+                </div>
+                <div>
+                    <label class="text-[11px] text-[#8b949e] font-mono block mb-1">Squad Member 4 (Optional)</label>
+                    <input type="text" id="squad-input-4" placeholder="SteamID64, vanity URL name, or full profile..." class="w-full px-3 py-2 bg-[#0d1117] border border-[#30363d] rounded-lg font-mono text-xs text-[#f0f6fc] focus:border-[#58a6ff] focus:outline-none">
+                </div>
+            </div>
+            <div class="flex items-center justify-between gap-2 pt-2 border-t border-[#21262d]">
+                <button type="button" onclick="loadSampleSquad()" class="px-3 py-1.5 bg-[#21262d] hover:bg-[#30363d] text-[#c9d1d9] border border-[#30363d] rounded text-xs transition">
+                    Try Sample Squad (2 Players)
+                </button>
+                <button type="button" id="squad-scan-btn" onclick="runSquadScan()" class="px-4 py-2 bg-[#238636] hover:bg-[#2ea043] text-white rounded font-medium text-xs transition flex items-center gap-1.5">
+                    <span id="squad-btn-text">Run Squad Check</span>
+                </button>
+            </div>
+
+            <!-- Squad Results Display -->
+            <div id="squad-results" class="hidden space-y-4 pt-3 border-t border-[#21262d]">
+                <div id="squad-players-strip" class="flex flex-wrap gap-2"></div>
+                <div class="space-y-2">
+                    <h4 class="font-bold text-[#2ea043] flex items-center gap-1.5 uppercase font-mono text-[11px]">
+                        <span class="w-2 h-2 rounded-full bg-[#2ea043]"></span>
+                        <span>Squad Ready (<span id="squad-ready-count">0</span> mutual games playable on Linux)</span>
+                    </h4>
+                    <div id="squad-ready-list" class="space-y-1.5 max-h-48 overflow-y-auto"></div>
+                </div>
+                <div class="space-y-2">
+                    <h4 class="font-bold text-[#f85149] flex items-center gap-1.5 uppercase font-mono text-[11px]">
+                        <span class="w-2 h-2 rounded-full bg-[#f85149]"></span>
+                        <span>Squad Blocked on Linux (<span id="squad-blocked-count">0</span> mutual games blocked by kernel anti-cheat)</span>
+                    </h4>
+                    <div id="squad-blocked-list" class="space-y-1.5 max-h-40 overflow-y-auto"></div>
+                </div>
+                <div class="space-y-2">
+                    <h4 class="font-bold text-[#58a6ff] flex items-center gap-1.5 uppercase font-mono text-[11px]">
+                        <span class="w-2 h-2 rounded-full bg-[#58a6ff]"></span>
+                        <span>Partial Library Matches (Games some friends need to buy)</span>
+                    </h4>
+                    <div id="squad-partial-list" class="space-y-1.5 max-h-44 overflow-y-auto"></div>
+                </div>
+            </div>
+        </div>
+        <div class="p-3 bg-[#0d1117] border-t border-[#21262d] flex justify-end text-xs">
+            <button onclick="closeSquadModal()" class="px-4 py-1.5 bg-[#21262d] hover:bg-[#30363d] text-[#c9d1d9] rounded border border-[#30363d] transition">
+                Close
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Multi-Store & Heroic / Plaintext Import Modal (Category E) -->
+<div id="import-modal" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto cursor-pointer" onclick="handleModalBackdropClick(event, 'import-modal')">
+    <div class="bg-[#161b22] border border-[#30363d] rounded-xl max-w-2xl w-full my-8 overflow-hidden shadow-2xl flex flex-col max-h-[90vh] cursor-default" onclick="event.stopPropagation()">
+        <div class="p-4 border-b border-[#21262d] flex justify-between items-center bg-[#0d1117]">
+            <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#bc8cff]"></span>
+                <h3 class="text-sm font-bold text-[#f0f6fc]">Multi-Store & Custom Library Import</h3>
+            </div>
+            <button onclick="closeImportModal()" class="text-[#8b949e] hover:text-[#f0f6fc]">✕</button>
+        </div>
+        <div class="p-5 overflow-y-auto space-y-4 text-xs">
+            <div class="flex border-b border-[#21262d] gap-3">
+                <button type="button" id="tab-btn-text" onclick="switchImportTab('text')" class="pb-2 font-bold text-[#58a6ff] border-b-2 border-[#58a6ff] transition">
+                    Paste Game Titles
+                </button>
+                <button type="button" id="tab-btn-heroic" onclick="switchImportTab('heroic')" class="pb-2 text-[#8b949e] hover:text-[#f0f6fc] transition">
+                    Heroic Launcher (JSON)
+                </button>
+            </div>
+
+            <!-- Tab 1: Plaintext Title Scanner -->
+            <div id="tab-content-text" class="space-y-3">
+                <p class="text-[#8b949e]">
+                    Paste a list of game titles (one per line or comma-separated). Titles are matched in O(1) against the AreWeAntiCheatYet index.
+                </p>
+                <textarea id="import-text-input" rows="8" placeholder="Counter-Strike 2&#10;Apex Legends&#10;Destiny 2&#10;Elden Ring&#10;Halo: The Master Chief Collection&#10;Cyberpunk 2077" class="w-full p-3 bg-[#0d1117] border border-[#30363d] rounded-lg font-mono text-xs text-[#f0f6fc] focus:border-[#58a6ff] focus:outline-none"></textarea>
+                <div class="flex justify-between items-center">
+                    <button type="button" onclick="loadSampleImportText()" class="text-[#58a6ff] hover:underline">
+                        Fill Sample Titles
+                    </button>
+                    <button type="button" onclick="submitTextImport()" class="px-4 py-2 bg-[#238636] hover:bg-[#2ea043] text-white rounded font-medium text-xs transition">
+                        Scan Titles
+                    </button>
+                </div>
+            </div>
+
+            <!-- Tab 2: Heroic Games Launcher JSON Dropzone -->
+            <div id="tab-content-heroic" class="hidden space-y-3">
+                <p class="text-[#8b949e]">
+                    Upload or drag-and-drop your Heroic Games Launcher configuration (<code class="text-[#f0f6fc] font-mono">installed.json</code> or <code class="text-[#f0f6fc] font-mono">library.json</code> from <code class="text-[#8b949e] font-mono">~/.config/heroic/</code>) to cross-reference your Epic Games & GOG titles with Proton and anti-cheat status.
+                </p>
+                <div id="heroic-dropzone" class="border-2 border-dashed border-[#30363d] hover:border-[#58a6ff] rounded-xl p-8 text-center bg-[#0d1117] transition cursor-pointer" onclick="document.getElementById('heroic-file-input').click()">
+                    <input type="file" id="heroic-file-input" accept=".json,application/json" class="hidden" onchange="handleHeroicFileSelect(event)">
+                    <svg class="w-8 h-8 text-[#8b949e] mx-auto mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path></svg>
+                    <p class="text-xs font-semibold text-[#f0f6fc]">Click to select or drag & drop installed.json</p>
+                    <p class="text-[11px] text-[#8b949e] mt-1">Supports Heroic installed.json or library.json</p>
+                </div>
+                <div id="heroic-file-name" class="hidden text-xs text-[#2ea043] font-mono"></div>
+                <div class="flex justify-end">
+                    <button type="button" id="heroic-submit-btn" onclick="submitHeroicImport()" disabled class="px-4 py-2 bg-[#238636] disabled:opacity-40 hover:bg-[#2ea043] text-white rounded font-medium text-xs transition">
+                        Import Heroic Library
+                    </button>
+                </div>
+            </div>
+        </div>
+        <div class="p-3 bg-[#0d1117] border-t border-[#21262d] flex justify-end text-xs">
+            <button onclick="closeImportModal()" class="px-4 py-1.5 bg-[#21262d] hover:bg-[#30363d] text-[#c9d1d9] rounded border border-[#30363d] transition">
+                Close
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Social Compatibility Report Card & SVG Badge Modal (Category G) -->
+<div id="social-card-modal" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto cursor-pointer" onclick="handleModalBackdropClick(event, 'social-card-modal')">
+    <div class="bg-[#161b22] border border-[#30363d] rounded-xl max-w-3xl w-full my-8 overflow-hidden shadow-2xl flex flex-col max-h-[90vh] cursor-default" onclick="event.stopPropagation()">
+        <div class="p-4 border-b border-[#21262d] flex justify-between items-center bg-[#0d1117]">
+            <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#2ea043]"></span>
+                <h3 class="text-sm font-bold text-[#f0f6fc]">Linux Compatibility Report Card & SVG Badge</h3>
+            </div>
+            <button onclick="closeSocialCardModal()" class="text-[#8b949e] hover:text-[#f0f6fc]">✕</button>
+        </div>
+        <div class="p-5 overflow-y-auto space-y-4 text-xs">
+            <p class="text-[#8b949e]">
+                Download a custom 1200x630 dark-themed social card image for Twitter/X, Discord, and Reddit, or embed a live compatibility badge in your GitHub README.
+            </p>
+
+            <!-- HTML5 Canvas Preview -->
+            <div class="bg-[#0d1117] p-2 rounded-xl border border-[#21262d] overflow-hidden">
+                <canvas id="social-canvas" width="1200" height="630" class="w-full h-auto rounded-lg shadow"></canvas>
+            </div>
+
+            <!-- Image Export Buttons -->
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="downloadSocialCardImage()" class="px-4 py-2 bg-[#238636] hover:bg-[#2ea043] text-white rounded font-medium text-xs transition flex items-center gap-1.5 active:scale-[0.98]">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                        <span>Download Image (PNG)</span>
+                    </button>
+                    <button type="button" onclick="copySocialCardImage()" class="px-4 py-2 bg-[#21262d] hover:bg-[#30363d] text-[#c9d1d9] border border-[#30363d] rounded font-medium text-xs transition flex items-center gap-1.5 active:scale-[0.98]">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+                        <span>Copy Image</span>
+                    </button>
+                </div>
+                <span class="text-[11px] text-[#8b949e] font-mono">1200 x 630 px (OpenGraph Standard)</span>
+            </div>
+
+            <!-- Live SVG Badge Section -->
+            <div class="pt-3 border-t border-[#21262d] space-y-2">
+                <h4 class="font-bold text-[#f0f6fc] text-xs uppercase font-mono tracking-wide">Live SVG Badge (GitHub Profile / Readme)</h4>
+                <div class="flex items-center gap-3 bg-[#0d1117] p-3 rounded-lg border border-[#21262d]">
+                    <img id="badge-preview-img" src="/api/badge/demo.svg" alt="Compatibility Badge" class="h-6">
+                    <input type="text" id="badge-markdown-input" readonly value="" class="w-full px-2.5 py-1.5 bg-[#161b22] border border-[#30363d] rounded text-[11px] font-mono text-[#58a6ff] select-all focus:outline-none">
+                    <button type="button" onclick="copyBadgeMarkdown()" class="px-3 py-1.5 bg-[#21262d] hover:bg-[#30363d] text-[#c9d1d9] rounded border border-[#30363d] text-xs font-medium whitespace-nowrap transition">
+                        Copy Markdown
+                    </button>
+                </div>
+            </div>
+        </div>
+        <div class="p-3 bg-[#0d1117] border-t border-[#21262d] flex justify-end text-xs">
+            <button onclick="closeSocialCardModal()" class="px-4 py-1.5 bg-[#21262d] hover:bg-[#30363d] text-[#c9d1d9] rounded border border-[#30363d] transition">
                 Close
             </button>
         </div>

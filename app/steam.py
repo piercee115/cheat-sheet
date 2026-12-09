@@ -1,3 +1,4 @@
+import asyncio
 import re
 from typing import List, Optional, Tuple
 from urllib.parse import urlparse
@@ -191,3 +192,97 @@ async def get_owned_games(client: httpx.AsyncClient, steamid: str, api_key: str)
             continue
 
     return games, False
+
+
+_store_name_cache: dict[int, str] = {}
+
+
+async def resolve_app_name(client: httpx.AsyncClient, appid: int) -> str:
+    """Resolve an AppID to a human-readable title using AWACY cache or Steam appdetails."""
+    from app.cache import awacy_cache
+    awacy_game = awacy_cache.get_by_appid(appid)
+    if awacy_game and awacy_game.name:
+        return awacy_game.name
+
+    if appid in _store_name_cache:
+        return _store_name_cache[appid]
+
+    url = f"https://store.steampowered.com/api/appdetails?appids={appid}&filters=basic"
+    try:
+        resp = await client.get(url, timeout=3.0)
+        if resp.status_code == 200:
+            data = resp.json()
+            app_data = data.get(str(appid), {})
+            if app_data.get("success") and "data" in app_data:
+                name = app_data["data"].get("name", f"App {appid}")
+                _store_name_cache[appid] = name
+                return name
+    except Exception:
+        pass
+
+    fallback_name = f"App {appid}"
+    _store_name_cache[appid] = fallback_name
+    return fallback_name
+
+
+async def get_wishlist_games(
+    client: httpx.AsyncClient, steamid: str, api_key: str = ""
+) -> Tuple[List[SteamGame], bool]:
+    """
+    Query the Steam IWishlistService GetWishlist endpoint.
+    Returns (games_list, is_private).
+    """
+    url = f"https://api.steampowered.com/IWishlistService/GetWishlist/v1/?steamid={steamid}"
+    params = {}
+    if api_key:
+        params["key"] = api_key
+
+    try:
+        resp = await client.get(url, params=params, timeout=10.0)
+    except Exception as e:
+        raise SteamAPIError(f"Failed to communicate with Steam Wishlist API: {e}")
+
+    if resp.status_code == 403:
+        if api_key:
+            raise InvalidAPIKeyError("Steam API returned 403 Forbidden.")
+        return [], True
+    elif resp.status_code != 200:
+        return [], True
+
+    data = resp.json().get("response", {})
+    if "items" not in data:
+        # Absence of items key indicates private profile/wishlist
+        return [], True
+
+    items = data.get("items", [])
+    if not items:
+        # Public wishlist that contains 0 items
+        return [], False
+
+    games: List[SteamGame] = []
+    # Resolve names concurrently with bounded concurrency
+    sem = asyncio.Semaphore(10)
+
+    async def _resolve_item(item: dict) -> SteamGame:
+        aid = int(item.get("appid", 0))
+        priority = item.get("priority")
+        date_added = item.get("date_added")
+        async with sem:
+            name = await resolve_app_name(client, aid)
+        return SteamGame(
+            appid=aid,
+            name=name,
+            playtime_forever=0,
+            priority=priority,
+            date_added=date_added,
+        )
+
+    tasks = [_resolve_item(item) for item in items if item.get("appid")]
+    resolved_games = await asyncio.gather(*tasks, return_exceptions=True)
+
+    for g in resolved_games:
+        if isinstance(g, SteamGame):
+            games.append(g)
+
+    return games, False
+
